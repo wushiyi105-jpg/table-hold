@@ -1,32 +1,88 @@
 from fastapi.testclient import TestClient
 
-from table_hold.iface.config import PRODUCT
+from table_hold.adapters.db import store
 from table_hold.iface.web import app
+
+
+def _reset(client: TestClient) -> None:
+    client.post("/app/reset")
+
+
+def _register(client: TestClient, name: str, size: str = "2", chair: str = "") -> str:
+    data = {"name": name, "size": size, "note": "", "arrival": "", "need_chair": chair}
+    response = client.post("/app/parties", data=data, follow_redirects=False)
+    assert response.status_code == 303
+    return response.headers["location"].split("party=")[-1]
 
 
 def test_landing_and_workbench():
     client = TestClient(app)
     home = client.get("/")
     assert home.status_code == 200
-    assert 'Table Hold' in home.text
-    assert "真实样例的结果" in home.text
+    assert "Table Hold" in home.text
+    assert "候位与桌图" in home.text
     assert client.get("/app").status_code == 200
+    assert "桌位平面图" in client.get("/app").text
 
 
-def test_run_detail_export_and_settings():
+def test_register_seat_and_refresh_keeps_state():
     client = TestClient(app)
-    response = client.post("/app/run", data=PRODUCT["sample"], follow_redirects=False)
+    _reset(client)
+    party_id = _register(client, "测试客人")
+    page = client.get(f"/app?party={party_id}")
+    assert page.status_code == 200
+    assert "测试客人" in page.text
+    assert "确认入座" in page.text
+
+    response = client.post("/app/seat", data={"party_id": party_id, "table_ids": "T1"}, follow_redirects=False)
     assert response.status_code == 303
-    url = response.headers["location"]
-    assert client.get(url).status_code == 200
-    assert client.get(url + ".csv").status_code == 200
-    assert client.get(url + ".md").status_code == 200
+    refreshed = TestClient(app).get("/app")
+    assert "测试客人" in refreshed.text
+    assert "T1" in refreshed.text
+
+
+def test_double_booking_same_table_is_rejected():
+    client = TestClient(app)
+    _reset(client)
+    first = _register(client, "先到客")
+    assert client.post("/app/seat", data={"party_id": first, "table_ids": "T1"}, follow_redirects=False).status_code == 303
+    second = _register(client, "后到客")
+    response = client.post("/app/seat", data={"party_id": second, "table_ids": "T1"}, follow_redirects=True)
+    assert response.status_code == 409
+    assert "已被占用" in response.text
+
+
+def test_clear_child_table_then_seat_family():
+    client = TestClient(app)
+    _reset(client)
+    assert client.post("/app/clear", data={"table_id": "T3"}, follow_redirects=False).status_code == 303
+    page = client.get("/app?party=P2")
+    assert page.status_code == 200
+    assert "T3" in page.text
+    response = client.post("/app/seat", data={"party_id": "P2", "table_ids": "T3"}, follow_redirects=False)
+    assert response.status_code == 303
+    assert "一家四口" in client.get("/app").text
+
+
+def test_skip_and_export_latest_snapshot():
+    client = TestClient(app)
+    _reset(client)
+    response = client.post("/app/skip", data={"party_id": "P1"}, follow_redirects=False)
+    assert response.status_code == 303
+    assert "已过号" in client.get("/app").text
+
+    _register(client, "导出测试")
+    record_id = store.latest("table-board")["id"]
+    assert client.get(f"/app/records/{record_id}.csv").status_code == 200
+    md = client.get(f"/app/records/{record_id}.md")
+    assert md.status_code == 200
+    assert "候位与桌图" in md.text
     assert client.get("/app/me").status_code == 200
     assert client.get("/app/settings").status_code == 200
 
 
 def test_bad_input_returns_form_error():
     client = TestClient(app)
-    response = client.post("/app/run", data={f["name"]: "" for f in PRODUCT["fields"]})
+    response = client.post("/app/parties", data={"name": "", "size": "2", "note": "", "arrival": "", "need_chair": ""})
     assert response.status_code == 400
     assert "alert" in response.text

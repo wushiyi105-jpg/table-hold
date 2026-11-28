@@ -1,23 +1,34 @@
 {% extends "base.html" %}
 {% block title %}{{ p.name }} · {{ p.kicker }}{% endblock %}
 {% block body %}
-<main class="landing">
+<main class="landing table-landing">
   <section class="hero">
     <span class="rule">{{ p.kicker }}</span>
-    <h1>{{ p.headline }}</h1>
+    <h1>门口这一队，<br>下一张能坐哪桌。</h1>
     <p class="deck">{{ p.deck }}</p>
     <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
     <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <p class="fine">真实桌位、真实候位队列；入座、过号与清台会改写本机现场。</p>
   </section>
-  <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
-    <h2>{{ sample.title }}</h2>
-    <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+  <section class="proof table-proof">
+    <div class="proof-head"><div><span class="eyebrow">真实样例 · 晚市 18:24</span><h2>六桌、四组候位</h2></div><span class="proof-count">2 桌占用</span></div>
+    <div class="preview-floor">
+      {% for t in sample.state.tables %}
+        <div class="preview-table {{ 'busy' if t.party_id else 'free' }}">
+          <b>{{ t.id }}</b><span>{{ t.seats }} 座</span>
+          {% if t.chair %}<em>儿童椅</em>{% endif %}
+          {% if t.party_id %}<small>{{ t.party_name }}</small>{% else %}<small>空桌</small>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="preview-queue">
+      <span class="eyebrow">下一组先安排</span>
+      {% for party in sample.state.parties if party.status == 'waiting' %}
+        <div class="preview-party"><span>{{ loop.index }}</span><b>{{ party.name }}</b><em>{{ party.size }} 人{% if party.need_chair %} · 儿童椅{% endif %}</em></div>
+      {% endfor %}
+    </div>
+    <div class="proof-foot"><span><b>{{ sample.metrics[0].value }}</b> 张空桌</span><span>需要儿童椅的一组会被硬约束拦住</span></div>
+    <p class="fine">这是本地种子数据的实际渲染，不是效果图；工作台可继续登记与安排。</p>
   </section>
 </main>
 {% endblock %}

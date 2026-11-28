@@ -1,56 +1,168 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} 工作台{% endblock %}
+{% block title %}{{ p.name }} · 候位与桌图{% endblock %}
 {% block body %}
-<main class="shell">
-  <section class="hero small">
-    <span class="rule">{{ p.kicker }}</span>
-    <h1>{{ p.headline }}</h1>
-    <p class="deck">{{ p.deck }}</p>
-    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
+<main class="shell board-shell">
+  <section class="board-head">
+    <div>
+      <span class="rule">迎宾台 · 今晚现场</span>
+      <h1>候位与桌图</h1>
+      <p class="deck">桌位平面图和候位名单在同屏。点一组客人，能坐的桌会亮出来；店员确认后才算入座。</p>
+    </div>
+    <div class="head-meta">
+      <span class="live-dot"></span><b>本机现场</b>
+      <small>刷新不丢桌位 · 快照留档</small>
+      <a href="/app/records">现场记录 →</a>
+    </div>
   </section>
 
-  {% if records %}
-<section class="current-strip"><div><span class="eyebrow">最近处理</span><b>{{ records[0].summary }}</b></div><span class="muted">{{ records[0].created_at[:10] }}</span></section>
-{% endif %}
+  {% if error %}<div class="alert" role="alert"><b>操作未完成</b><span>{{ error }}</span></div>{% endif %}
+  {% if notice and '初始化' not in notice %}<div class="notice-line">{{ notice }}</div>{% endif %}
 
-  <div class="workspace">
-    <section class="pad">
-      {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-      {% if draft %}<div class="draftbar">已带入 AI 助手草稿；确认字段后再执行。<a href="/app">清掉</a></div>{% endif %}
-      <form method="post" action="/app/run" enctype="multipart/form-data">
-        {% for f in p.fields %}
-          {% if f.type == "file" %}
-            <label class="field"><span>{{ f.label }}</span><input type="file" name="{{ f.name }}" {% if f.multiple %}multiple{% endif %} accept="{{ f.accept|default('') }}"></label>
+  <section class="live-strip">
+    <div class="stat"><span>空桌</span><b>{{ b.free_count }}</b><small>可立即安排</small></div>
+    <div class="stat occupied"><span>占用</span><b>{{ b.occupied_count }}</b><small>含包厢</small></div>
+    <div class="stat waiting"><span>候位</span><b>{{ b.waiting_count }}</b><small>按到店顺序</small></div>
+    <div class="next-up">
+      <span>下一组</span>
+      {% if b.next %}
+        <strong>{{ b.next.name }} · {{ b.next.size }} 人</strong>
+        <small>已等 {{ b.next.wait_minutes }} 分钟{% if b.next.need_chair %} · 要儿童椅{% endif %}</small>
+      {% else %}<strong>队列已清空</strong><small>可以接待新客</small>{% endif %}
+    </div>
+  </section>
+
+  <div class="board-grid">
+    <section class="floor-panel">
+      <header class="panel-head">
+        <div><span class="eyebrow">桌位平面图</span><h2>六张桌，一眼看清</h2></div>
+        <div class="legend"><span><i class="dot free"></i>空桌</span><span><i class="dot busy"></i>占用</span><span><i class="dot fit"></i>可落座</span></div>
+      </header>
+      <div class="floor-map">
+        {% for t in b.tables %}
+        <article class="table-card {{ t.status }}{% if t.fit %} fit{% endif %}" data-table="{{ t.id }}">
+          <header>
+            <span class="table-id">{{ t.id }}</span>
+            <span class="state-pill">{{ '占用' if t.status == 'occupied' else '空桌' }}</span>
+          </header>
+          <div class="tabletop">
+            <strong>{{ t.seats }}</strong><small>座</small>
+          </div>
+          <div class="table-meta">
+            <span>{{ t.zone }}</span>
+            {% if t.chair %}<span class="chair">儿童椅</span>{% endif %}
+          </div>
+          {% if t.status == 'occupied' %}
+            <div class="occupant">
+              <b>{{ t.party_name }}</b>
+              <form method="post" action="/app/clear"><input type="hidden" name="table_id" value="{{ t.id }}"><button class="text-btn" type="submit">清台</button></form>
+            </div>
           {% else %}
-            <label class="field"><span>{{ f.label }}</span><textarea name="{{ f.name }}" rows="{{ f.rows|default(4) }}" placeholder="{{ f.placeholder|default('') }}">{{ values.get(f.name,'') }}</textarea></label>
+            <div class="occupant empty">
+              {% if t.combo_label %}<span>可与 {{ t.combo_label.replace('+',' / ') }} 合桌</span>{% else %}<span>可单独安排</span>{% endif %}
+              {% if t.fit %}<b>这组可坐</b>{% endif %}
+            </div>
           {% endif %}
+        </article>
         {% endfor %}
-        <div class="actionline"><button class="btn" type="submit">{{ p.action }}</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button>
-        <a class="btn ghost" href="/app/assistant">让 AI 帮我填</a></div>
-        <p class="fine">结果由本地规则复算；样例和真实资料都保留在记录里，可区分。</p>
-      </form>
+      </div>
+      <footer class="floor-foot">
+        <span>合桌按配置生效：T1 / T2 可拼成 4 座。</span>
+        <form method="post" action="/app/reset" onsubmit="return confirm('恢复种子桌位会重置当前现场，确定吗？')"><button class="text-btn" type="submit">恢复样例桌位</button></form>
+      </footer>
     </section>
 
-    <aside class="side">
-      <span class="eyebrow">最近处理</span>
-{% if records %}
-        {% for r in records %}
-          <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:52] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
+    <aside class="queue-panel">
+      <header class="panel-head compact">
+        <div><span class="eyebrow">候位名单</span><h2>按等待时间排队</h2></div>
+        <b class="count">{{ b.waiting_count }}</b>
+      </header>
+      <div class="queue-list">
+        {% for party in b.queue %}
+        <a class="queue-row{% if selected == party.id %} selected{% endif %}" href="/app?party={{ party.id }}">
+          <span class="order">{{ '%02d'|format(loop.index) }}</span>
+          <div class="queue-main">
+            <div><strong>{{ party.name }}</strong>{% if party.is_next %}<em>下一组</em>{% endif %}</div>
+            <span>{{ party.size }} 人 · {{ party.arrived_at[11:16] }} 到店 · 等 {{ party.wait_minutes }} 分钟</span>
+            {% if party.note %}<small>{{ party.note }}</small>{% endif %}
+          </div>
+          {% if party.need_chair %}<span class="chip">儿童椅</span>{% endif %}
+        </a>
+        {% else %}
+        <div class="empty-queue"><b>没有候位</b><span>有新客到店时在右侧登记。</span></div>
         {% endfor %}
-      {% else %}<p class="empty">还没有记录。先用样例跑一单。</p>{% endif %}
-      <a class="side-link" href="/app/records">全部记录 →</a>
+      </div>
+      <p class="fine">触碰一组客人，平面图会高亮所有满足容量、儿童椅和合桌关系的桌位。</p>
+    </aside>
+
+    <aside class="action-column">
+      <section class="arrange-panel">
+        <header class="panel-head compact"><div><span class="eyebrow">安排入座</span><h2>{% if b.selected %}{{ b.selected.name }}{% else %}先选一组客人{% endif %}</h2></div>{% if b.selected %}<span class="party-no">{{ b.selected.id }}</span>{% endif %}</header>
+        {% if b.selected %}
+          <div class="party-brief">
+            <span><b>{{ b.selected.size }}</b> 人</span>
+            <span>已等 {{ b.selected.wait_minutes }} 分钟</span>
+            {% if b.selected.need_chair %}<span class="chip">儿童椅</span>{% endif %}
+          </div>
+          {% if b.selected.note %}<p class="note">{{ b.selected.note }}</p>{% endif %}
+          {% if b.options %}
+          <form class="seat-form" method="post" action="/app/seat">
+            <input type="hidden" name="party_id" value="{{ b.selected.id }}">
+            <span class="form-label">可落座方案</span>
+            {% for option in b.options %}
+            <button class="seat-option" type="submit" name="table_ids" value="{{ option.table_ids|join('+') }}">
+              <b>{{ option.label.replace('+',' + ') }}</b>
+              <span>{{ option.seats }} 座 · {{ option.zone }}{% if option.combo %} · 合桌{% endif %}</span>
+              <em>确认入座 →</em>
+            </button>
+            {% endfor %}
+          </form>
+          {% else %}
+          <div class="no-fit"><b>暂时没有合规桌位</b><span>容量、儿童椅或合桌关系至少有一项不满足；先继续候位，或清台后再试。</span></div>
+          {% endif %}
+          <form method="post" action="/app/skip"><input type="hidden" name="party_id" value="{{ b.selected.id }}"><button class="btn ghost small" type="submit">标记过号</button></form>
+        {% else %}
+          <div class="pick-hint">
+            <span class="arrow">←</span>
+            <b>点候位名单中的任意一组</b>
+            <span>系统只给建议，最终由店员按键确认。满座、重复占桌会被拒绝。</span>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="register-panel">
+        <header class="panel-head compact"><div><span class="eyebrow">到店登记</span><h2>新客组进队</h2></div></header>
+        <form method="post" action="/app/parties" class="register-form">
+          <label class="field"><span>客组名称</span><input name="name" maxlength="24" placeholder="如：两位女士" required></label>
+          <div class="row-fields">
+            <label class="field"><span>人数</span><input name="size" type="number" min="1" max="12" value="2" required></label>
+            <label class="field"><span>到店时间</span><input name="arrival" type="time"></label>
+          </div>
+          <label class="field"><span>迎宾备注</span><input name="note" maxlength="60" placeholder="靠窗、寿星、婴儿车…"></label>
+          <label class="check"><input type="checkbox" name="need_chair" value="on"><span>需要儿童椅</span></label>
+          <button class="btn" type="submit">登记候位</button>
+          <button class="text-btn sample-fill" type="button">填入示例客人</button>
+        </form>
+      </section>
     </aside>
   </div>
+
+  <section class="recent-strip">
+    <header><span class="eyebrow">现场快照</span><a href="/app/records">查看全部 {{ records|length }} 条 →</a></header>
+    {% for r in records[:3] %}
+      <a class="snapshot" href="/app/records/{{ r.id }}"><b>{{ r.summary[:44] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
+    {% else %}<p class="fine">还没有快照。</p>{% endfor %}
+  </section>
 </main>
 {% endblock %}
 {% block scripts %}
 <script>
-const sample = {{ p.sample|tojson }};
-document.getElementById('fill-sample')?.addEventListener('click', () => {
-  for (const [k, v] of Object.entries(sample)) {
-    const el = document.querySelector(`[name="${k}"]`);
-    if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
-  }
+document.querySelector('.sample-fill')?.addEventListener('click', () => {
+  const form = document.querySelector('.register-form');
+  form.querySelector('[name="name"]').value = '两位女士';
+  form.querySelector('[name="size"]').value = '2';
+  form.querySelector('[name="note"]').value = '靠窗，想坐安静一点';
+  form.querySelector('[name="need_chair"]').checked = false;
+  form.querySelector('[name="arrival"]').value = new Date().toTimeString().slice(0,5);
 });
 </script>
 {% endblock %}

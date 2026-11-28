@@ -37,6 +37,12 @@ def init_db() -> None:
     Base.metadata.create_all(engine)
 
 
+def _local_time(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone().isoformat()
+
+
 class SqlStore:
     def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any], record_id: str) -> str:
         with SessionLocal.begin() as db:
@@ -49,13 +55,21 @@ class SqlStore:
             if row is None:
                 return None
             return {"id": row.id, "kind": row.kind, "status": row.status, "fields": row.fields,
-                    "result": row.result, "created_at": row.created_at.isoformat()}
+                    "result": row.result, "created_at": _local_time(row.created_at)}
 
     def list(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
         with SessionLocal() as db:
             rows = db.scalars(select(Record).where(Record.kind == kind).order_by(Record.created_at.desc()).limit(limit)).all()
             return [{"id": r.id, "status": r.status, "summary": r.result.get("summary", ""),
-                     "created_at": r.created_at.isoformat()} for r in rows]
+                     "created_at": _local_time(r.created_at)} for r in rows]
+
+    def latest(self, kind: str) -> dict[str, Any] | None:
+        with SessionLocal() as db:
+            row = db.scalars(select(Record).where(Record.kind == kind).order_by(Record.created_at.desc()).limit(1)).first()
+            if row is None:
+                return None
+            return {"id": row.id, "kind": row.kind, "status": row.status, "fields": row.fields,
+                    "result": row.result, "created_at": _local_time(row.created_at)}
 
 
 store = SqlStore()

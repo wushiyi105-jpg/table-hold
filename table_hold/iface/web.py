@@ -14,9 +14,9 @@ from fastapi.templating import Jinja2Templates
 
 from table_hold.adapters.db import init_db, store
 from table_hold.adapters.model_api import OpenAICompatibleClient
+from table_hold.app import service
 from table_hold.app.assistant import generate_draft
-from table_hold.app.service import execute
-from table_hold.domain.reconcile import DomainError
+from table_hold.app.service import BoardError
 from table_hold.iface.config import PRODUCT
 from table_hold.iface.settings_store import SettingsError, SettingsStore
 from table_hold.ports.model_client import ModelClient, ModelError
@@ -24,7 +24,7 @@ from table_hold.ports.model_client import ModelClient, ModelError
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
 SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "table-hold"
-KIND = PRODUCT.get("kind") or SLUG
+KIND = "table-board"
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
@@ -62,58 +62,83 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+def _render(request: Request, selected: str = "", error: str = "", status_code: int = 200):
+    board = service.view(selected)
+    return TEMPLATES.TemplateResponse(request, "index.html", {
+        "b": board,
+        "selected": selected,
+        "error": error,
+        "records": store.list(KIND, 8),
+        "notice": (board.get("latest") or {}).get("result", {}).get("summary", ""),
+    }, status_code=status_code)
 
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
-    sample = execute(PRODUCT["sample"])["result"]
-    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample})
+    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": service.sample_result()})
 
 
 @app.get("/app", response_class=HTMLResponse)
-def workbench(request: Request):
-    draft = None
-    vals = {}
-    draft_id = request.query_params.get("draft")
-    if draft_id:
-        rec = store.get(draft_id)
-        if rec and rec["kind"] == "assistant-draft":
-            draft = rec
-            vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("table-hold", 6), "draft": draft, "error": None,
-    })
+def workbench(request: Request, party: str = "", notice: str = ""):
+    return _render(request, selected=party)
 
 
-@app.post("/app/run")
-async def run_product(request: Request):
+@app.post("/app/parties")
+async def register_party(request: Request):
     form = await request.form()
-    fields = {}
-    for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
-        else:
-            fields[name] = str(form.get(name, ""))
+    payload = {
+        "name": str(form.get("name", "")),
+        "size": str(form.get("size", "")),
+        "note": str(form.get("note", "")),
+        "arrival": str(form.get("arrival", "")),
+        "need_chair": str(form.get("need_chair", "")) in {"on", "1", "true", "yes"},
+    }
     try:
-        data = execute(fields)
-        store.save("table-hold", data["status"], data["fields"], data["result"], data["id"])
-    except DomainError as exc:
-        return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("table-hold", 6), "draft": None, "error": str(exc),
-        }, status_code=400)
-    return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
+        data = service.act("register", **payload)
+    except BoardError as exc:
+        return _render(request, error=str(exc), status_code=400)
+    party_id = data.get("party_id", "")
+    return RedirectResponse(f"/app?party={party_id}", status_code=303)
+
+
+@app.post("/app/seat")
+def seat_party(request: Request, party_id: str = Form(""), table_ids: str = Form("")):
+    try:
+        service.act("seat", party_id=party_id, table_ids=table_ids)
+    except BoardError as exc:
+        return _render(request, selected=party_id, error=str(exc), status_code=409)
+    return RedirectResponse("/app", status_code=303)
+
+
+@app.post("/app/skip")
+def skip_party(party_id: str = Form("")):
+    try:
+        service.act("skip", party_id=party_id)
+    except BoardError:
+        return RedirectResponse("/app", status_code=303)
+    return RedirectResponse("/app", status_code=303)
+
+
+@app.post("/app/clear")
+def clear_table(table_id: str = Form("")):
+    try:
+        service.act("clear", table_id=table_id)
+    except BoardError:
+        return RedirectResponse("/app", status_code=303)
+    return RedirectResponse("/app", status_code=303)
+
+
+@app.post("/app/reset")
+def reset_board():
+    service.act("reset")
+    return RedirectResponse("/app", status_code=303)
 
 
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("table-hold", 40)})
+    return TEMPLATES.TemplateResponse(request, "list.html", {
+        "records": store.list(KIND, 40), "records_kind": "现场快照",
+    })
 
 
 @app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
@@ -134,12 +159,13 @@ def export_csv(record_id: str):
     if not content:
         rows = [{"label": m["label"], "value": m["value"]} for m in rec["result"].get("metrics", [])]
         out = io.StringIO()
-        w = csv.DictWriter(out, fieldnames=["label", "value"])
-        w.writeheader()
-        w.writerows(rows)
+        writer = csv.DictWriter(out, fieldnames=["label", "value"])
+        writer.writeheader()
+        writer.writerows(rows)
         content = out.getvalue()
+    filename = f"table-board-{record_id}.csv"
     return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
+                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)
@@ -152,15 +178,15 @@ def record_detail(request: Request, record_id: str):
 
 def _markdown(rec: dict[str, Any]) -> str:
     lines = [f"# {rec['result']['title']}", "", rec["result"]["summary"], ""]
-    for m in rec["result"].get("metrics", []):
-        lines.append(f"- **{m['label']}**：{m['value']}")
+    for metric in rec["result"].get("metrics", []):
+        lines.append(f"- **{metric['label']}**：{metric['value']}")
     for section in rec["result"].get("sections", []):
         lines += ["", f"## {section['heading']}"]
         if section.get("type") == "table":
             lines.append("| " + " | ".join(section["columns"]) + " |")
             lines.append("| " + " | ".join("---" for _ in section["columns"]) + " |")
             for row in section["rows"]:
-                lines.append("| " + " | ".join(str(v) for v in row) + " |")
+                lines.append("| " + " | ".join(str(value) for value in row) + " |")
         elif section.get("type") == "list":
             for item in section.get("items", []):
                 lines.append(f"- {item}")

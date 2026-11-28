@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Table Hold",
+  "version": "0.1.2",
   "scope": "local",
   "slug": "table-hold",
   "pkg": "table_hold",
@@ -9,11 +10,11 @@ PRODUCT = {
   "kicker": "候位到入座的桌位安排",
   "headline": "门口这一队，下一张能坐哪桌。",
   "deck": "桌位容量和合桌关系先配置好；按到达顺序和硬需求给建议，店员确认后才算入座。",
-  "action": "安排入座",
+  "action": "登记候位",
   "steps": [
-    "登记桌位与客组",
-    "按容量匹配",
-    "确认或标记过号"
+    "登记客组与桌位",
+    "高亮可落座桌",
+    "确认入座或过号"
   ],
   "fields": [
     {
