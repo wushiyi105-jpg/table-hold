@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Table Hold",
+  "scope": "local",
   "slug": "table-hold",
   "pkg": "table_hold",
   "cn": "候位桌图",
