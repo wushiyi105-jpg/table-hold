@@ -18,19 +18,37 @@ PRODUCT = {
   ],
   "fields": [
     {
-      "name": "tables",
-      "label": "桌位（table,seats,chair,combo）",
-      "rows": 7
+      "name": "name",
+      "label": "客组名称",
+      "rows": 1
     },
     {
-      "name": "parties",
-      "label": "客组（party,size,arrival,need）",
-      "rows": 5
+      "name": "size",
+      "label": "人数",
+      "rows": 1
+    },
+    {
+      "name": "arrival",
+      "label": "到店时间",
+      "rows": 1
+    },
+    {
+      "name": "note",
+      "label": "迎宾备注",
+      "rows": 2
+    },
+    {
+      "name": "need_chair",
+      "label": "需要儿童椅",
+      "rows": 1
     }
   ],
   "sample": {
-    "tables": "table,seats,chair,combo\nT1,2,N,T1+T2\nT2,2,N,T1+T2\nT3,4,Y,\nT4,4,N,\nT5,6,N,\nT6,8,Y,",
-    "parties": "party,size,arrival,need\nP1,2,18:10,\nP2,4,18:15,儿童椅\nP3,3,18:18,\nP4,6,18:24,"
+    "name": "两位女士",
+    "size": "2",
+    "arrival": "18:10",
+    "note": "靠窗，想安静一点",
+    "need_chair": "false"
   },
   "theme": {
     "bg": "#f5ede2",

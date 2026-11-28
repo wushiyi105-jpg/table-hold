@@ -1,7 +1,6 @@
 from fastapi.testclient import TestClient
 
 from table_hold.iface import web
-from table_hold.iface.config import PRODUCT
 from table_hold.iface.settings_store import SettingsStore
 from table_hold.ports.model_client import ModelError
 
@@ -76,7 +75,8 @@ def test_draft_applies_to_form_and_can_be_saved(tmp_path, monkeypatch):
     store = _store(tmp_path)
     store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
     monkeypatch.setattr(web, "settings_store", store)
-    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel(PRODUCT["sample"]))
+    proposal = {"name": "AI 客人", "size": "3", "arrival": "18:30", "note": "靠窗", "need_chair": "true"}
+    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel(proposal))
     client = TestClient(web.app)
     response = client.post("/app/assistant", data={"text": "样例原文"})
     assert response.status_code == 200
@@ -85,6 +85,8 @@ def test_draft_applies_to_form_and_can_be_saved(tmp_path, monkeypatch):
     assert match, response.text
     filled = client.get(f"/app?draft={match.group(1)}")
     assert filled.status_code == 200
-    assert str(PRODUCT["sample"][PRODUCT["fields"][0]["name"]]) in filled.text
-    saved = client.post("/app/run", data=PRODUCT["sample"], follow_redirects=False)
+    assert "AI 客人" in filled.text
+    assert 'value="3"' in filled.text
+    assert "checked" in filled.text
+    saved = client.post("/app/parties", data=proposal, follow_redirects=False)
     assert saved.status_code == 303

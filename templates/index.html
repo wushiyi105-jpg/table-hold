@@ -17,6 +17,7 @@
 
   {% if error %}<div class="alert" role="alert"><b>操作未完成</b><span>{{ error }}</span></div>{% endif %}
   {% if notice and '初始化' not in notice %}<div class="notice-line">{{ notice }}</div>{% endif %}
+  {% if draft %}<div class="draft-line">已带入 AI 草稿，请核对登记字段后再提交。<a href="/app">清掉</a></div>{% endif %}
 
   <section class="live-strip">
     <div class="stat"><span>空桌</span><b>{{ b.free_count }}</b><small>可立即安排</small></div>
@@ -132,13 +133,13 @@
       <section class="register-panel">
         <header class="panel-head compact"><div><span class="eyebrow">到店登记</span><h2>新客组进队</h2></div></header>
         <form method="post" action="/app/parties" class="register-form">
-          <label class="field"><span>客组名称</span><input name="name" maxlength="24" placeholder="如：两位女士" required></label>
+          <label class="field"><span>客组名称</span><input name="name" maxlength="24" placeholder="如：两位女士" value="{{ values.get('name','') }}" required></label>
           <div class="row-fields">
-            <label class="field"><span>人数</span><input name="size" type="number" min="1" max="12" value="2" required></label>
-            <label class="field"><span>到店时间</span><input name="arrival" type="time"></label>
+            <label class="field"><span>人数</span><input name="size" type="number" min="1" max="12" value="{{ values.get('size','2') }}" required></label>
+            <label class="field"><span>到店时间</span><input name="arrival" type="time" value="{{ values.get('arrival','') }}"></label>
           </div>
-          <label class="field"><span>迎宾备注</span><input name="note" maxlength="60" placeholder="靠窗、寿星、婴儿车…"></label>
-          <label class="check"><input type="checkbox" name="need_chair" value="on"><span>需要儿童椅</span></label>
+          <label class="field"><span>迎宾备注</span><input name="note" maxlength="60" placeholder="靠窗、寿星、婴儿车…" value="{{ values.get('note','') }}"></label>
+          <label class="check"><input type="checkbox" name="need_chair" value="on" {% if values.get('need_chair','')|string|lower in ['true','1','yes','on'] %}checked{% endif %}><span>需要儿童椅</span></label>
           <button class="btn" type="submit">登记候位</button>
           <button class="text-btn sample-fill" type="button">填入示例客人</button>
         </form>

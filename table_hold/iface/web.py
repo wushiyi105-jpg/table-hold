@@ -62,12 +62,15 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def _render(request: Request, selected: str = "", error: str = "", status_code: int = 200):
+def _render(request: Request, selected: str = "", error: str = "", status_code: int = 200, draft: dict[str, Any] | None = None):
     board = service.view(selected)
+    values = (draft or {}).get("fields", {})
     return TEMPLATES.TemplateResponse(request, "index.html", {
         "b": board,
         "selected": selected,
         "error": error,
+        "draft": draft,
+        "values": values,
         "records": store.list(KIND, 8),
         "notice": (board.get("latest") or {}).get("result", {}).get("summary", ""),
     }, status_code=status_code)
@@ -79,8 +82,11 @@ def landing(request: Request):
 
 
 @app.get("/app", response_class=HTMLResponse)
-def workbench(request: Request, party: str = "", notice: str = ""):
-    return _render(request, selected=party)
+def workbench(request: Request, party: str = "", draft: str = "", notice: str = ""):
+    draft_rec = store.get(draft) if draft else None
+    if draft_rec and draft_rec["kind"] != "assistant-draft":
+        draft_rec = None
+    return _render(request, selected=party, draft=draft_rec)
 
 
 @app.post("/app/parties")
