@@ -10,10 +10,11 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run ruff check .
-      - name: pytest with JUnit
+      - run: uv run mypy table_hold
+      - name: pytest with JUnit and coverage
         run: |
           set -o pipefail
-          uv run pytest -q --junitxml=pytest.xml 2>&1 | tee pytest.log
+          uv run pytest -q --junitxml=pytest.xml --cov=table_hold --cov-report=xml:coverage.xml 2>&1 | tee pytest.log
       - name: Test counts
         if: always()
         run: |
@@ -38,6 +39,15 @@ jobs:
       - name: JUnit log
         if: always()
         run: cat pytest.xml
+      - name: pip-audit
+        run: uv run pip-audit --skip-editable
+      - name: empty database upgrade
+        run: uv run alembic upgrade head
+      - name: v0.1.2 sample database upgrade
+        run: |
+          cp tests/fixtures/table-hold-v012.db /tmp/table-hold-v012.db
+          TABLE_HOLD_DB=/tmp/table-hold-v012.db uv run alembic upgrade head
+          TABLE_HOLD_DB=/tmp/table-hold-v012.db uv run python scripts/check_legacy_db.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,4 +55,20 @@ jobs:
           path: |
             pytest.xml
             pytest.log
-      - run: uv run alembic upgrade head
+            coverage.xml
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t table-hold:ci .
+      - run: |
+          docker run -d --name table-hold -p 8000:8000 table-hold:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/app > /tmp/app.html; then break; fi
+            sleep 1
+          done
+          grep -q "候位与桌图" /tmp/app.html
+          docker exec table-hold python -c "import table_hold; print(table_hold.__file__)"
+          docker logs table-hold
+          docker rm -f table-hold

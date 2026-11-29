@@ -81,6 +81,50 @@ def test_skip_and_export_latest_snapshot():
     assert client.get("/app/settings").status_code == 200
 
 
+def test_table_config_page_and_save():
+    client = TestClient(app)
+    _reset(client)
+    page = client.get("/app/tables")
+    assert page.status_code == 200
+    assert "桌位配置" in page.text
+    assert "T4+T5" in page.text
+
+    data = {}
+    for table_id, seats, zone, chair, combo in [
+        ("T1", 2, "窗边", "", "T1+T2"), ("T2", 2, "窗边", "", "T1+T2"),
+        ("T3", 4, "中区", "on", ""), ("T4", 4, "中区", "", "T4+T5"),
+        ("T5", 6, "里侧", "", "T4+T5"), ("T6", 8, "包间", "on", ""),
+    ]:
+        data[f"seats_{table_id}"] = str(seats)
+        data[f"zone_{table_id}"] = zone
+        data[f"chair_{table_id}"] = chair
+        data[f"combo_{table_id}"] = combo
+    response = client.post("/app/tables", data=data, follow_redirects=False)
+    assert response.status_code == 303
+    saved = client.get("/app/tables?saved=1")
+    assert "桌位配置已保存" in saved.text
+    assert "T1+T2" in saved.text
+    assert "T4+T5" in saved.text
+
+
+def test_table_config_rejects_shrinking_occupied_table():
+    client = TestClient(app)
+    _reset(client)
+    data = {}
+    for table_id, seats, zone, chair, combo in [
+        ("T1", 2, "窗边", "", "T1+T2"), ("T2", 2, "窗边", "", "T1+T2"),
+        ("T3", 3, "中区", "on", ""), ("T4", 4, "中区", "", "T4+T5"),
+        ("T5", 6, "里侧", "", "T4+T5"), ("T6", 8, "包间", "on", ""),
+    ]:
+        data[f"seats_{table_id}"] = str(seats)
+        data[f"zone_{table_id}"] = zone
+        data[f"chair_{table_id}"] = chair
+        data[f"combo_{table_id}"] = combo
+    response = client.post("/app/tables", data=data, follow_redirects=True)
+    assert response.status_code == 400
+    assert "不能缩到" in response.text
+
+
 def test_bad_input_returns_form_error():
     client = TestClient(app)
     response = client.post("/app/parties", data={"name": "", "size": "2", "note": "", "arrival": "", "need_chair": ""})

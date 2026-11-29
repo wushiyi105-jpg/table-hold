@@ -5,7 +5,10 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 data/*.db
+data/*.xml
+data/*.log
 data/settings.json
+.coverage
 *.egg-info/
 dist/
 build/

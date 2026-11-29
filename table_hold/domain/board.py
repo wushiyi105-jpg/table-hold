@@ -24,8 +24,8 @@ def seed_state() -> dict[str, Any]:
         {"id": "T1", "seats": 2, "chair": False, "zone": "窗边", "combos": [["T1", "T2"]]},
         {"id": "T2", "seats": 2, "chair": False, "zone": "窗边", "combos": [["T1", "T2"]]},
         {"id": "T3", "seats": 4, "chair": True, "zone": "中区", "combos": []},
-        {"id": "T4", "seats": 4, "chair": False, "zone": "中区", "combos": []},
-        {"id": "T5", "seats": 6, "chair": False, "zone": "里侧", "combos": []},
+        {"id": "T4", "seats": 4, "chair": False, "zone": "中区", "combos": [["T4", "T5"]]},
+        {"id": "T5", "seats": 6, "chair": False, "zone": "里侧", "combos": [["T4", "T5"]]},
         {"id": "T6", "seats": 8, "chair": True, "zone": "包间", "combos": []},
     ]
     parties = [
@@ -237,9 +237,68 @@ def clear_table(state: dict[str, Any], table_id: str) -> tuple[dict[str, Any], s
     return state, f"{table_id} 已清台，重新可安排"
 
 
+def configure_tables(state: dict[str, Any], entries: list[dict[str, Any]],
+                     groups: list[str]) -> tuple[dict[str, Any], str]:
+    """保存桌位容量、儿童椅、区域和合桌关系；不改动当前占用。"""
+    known = {table["id"] for table in state["tables"]}
+    submitted = {str(entry.get("id", "")) for entry in entries}
+    if submitted != known:
+        raise BoardError("桌位配置必须覆盖全部桌位")
+    for entry in entries:
+        table = _find_table(state, str(entry.get("id", "")))
+        try:
+            seats = int(str(entry.get("seats", "")).strip())
+        except ValueError as exc:
+            raise BoardError(f"{table['id']} 的座位数必须是整数") from exc
+        if seats < 1 or seats > 12:
+            raise BoardError(f"{table['id']} 的座位数需在 1–12 之间")
+        party = party_for_table(state, table)
+        if party and seats < int(party["size"]):
+            raise BoardError(f"{table['id']} 正在接待 {party['size']} 人，不能缩到 {seats} 座")
+        zone = str(entry.get("zone", "")).strip()
+        if not zone:
+            raise BoardError(f"{table['id']} 的区域不能为空")
+        if len(zone) > 24:
+            raise BoardError(f"{table['id']} 的区域名称过长")
+    group_set: set[tuple[str, ...]] = set()
+    member_group: dict[str, tuple[str, ...]] = {}
+    for raw in groups:
+        text = str(raw).strip()
+        if not text:
+            continue
+        parts = [part.strip().upper() for part in text.replace("，", "+").replace(",", "+").split("+") if part.strip()]
+        if len(parts) < 2:
+            raise BoardError("合桌组至少要有两张桌，例如 T1+T2")
+        if len(set(parts)) != len(parts):
+            raise BoardError("合桌组里的桌位不能重复")
+        unknown = [part for part in parts if part not in known]
+        if unknown:
+            raise BoardError(f"合桌组里有未知桌位：{', '.join(unknown)}")
+        group = tuple(sorted(parts))
+        if group in group_set:
+            continue
+        group_set.add(group)
+        for table_id in group:
+            if table_id in member_group:
+                raise BoardError(f"{table_id} 同时出现在两条合桌关系中")
+            member_group[table_id] = group
+    for entry in entries:
+        table = _find_table(state, str(entry.get("id", "")))
+        table["seats"] = int(str(entry.get("seats", "")).strip())
+        table["zone"] = str(entry.get("zone", "")).strip()
+        table["chair"] = bool(entry.get("chair"))
+        table["combos"] = []
+    for group in sorted(group_set):
+        for table_id in group:
+            _find_table(state, table_id)["combos"].append(list(group))
+    _event(state, "configure", f"保存 {len(entries)} 张桌、{len(group_set)} 组合桌关系")
+    return state, f"已保存 {len(entries)} 张桌、{len(group_set)} 组合桌关系"
+
+
 def summary(state: dict[str, Any]) -> str:
     return f"{len(free_tables(state))} 张空桌 · {len(occupied_tables(state))} 张占用 · {len(waiting(state))} 组候位"
 
 
 __all__ = ["BoardError", "seed_state", "waiting", "next_party", "free_tables", "occupied_tables",
-           "party_for_table", "available_options", "register", "seat", "skip", "clear_table", "summary", "now_iso"]
+           "party_for_table", "available_options", "register", "seat", "skip", "clear_table", "configure_tables",
+           "summary", "now_iso"]

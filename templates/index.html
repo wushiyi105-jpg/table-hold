@@ -67,7 +67,7 @@
         {% endfor %}
       </div>
       <footer class="floor-foot">
-        <span>合桌按配置生效：T1 / T2 可拼成 4 座。</span>
+        <span>合桌按配置生效：T1 / T2 与 T4 / T5 各可拼桌。 <a href="/app/tables" class="floor-config-link">改桌位配置 →</a></span>
         <form method="post" action="/app/reset" onsubmit="return confirm('恢复种子桌位会重置当前现场，确定吗？')"><button class="text-btn" type="submit">恢复样例桌位</button></form>
       </footer>
     </section>
@@ -106,7 +106,7 @@
           </div>
           {% if b.selected.note %}<p class="note">{{ b.selected.note }}</p>{% endif %}
           {% if b.options %}
-          <form class="seat-form" method="post" action="/app/seat">
+          <form class="seat-form" method="post" action="/app/seat" data-slow-feedback>
             <input type="hidden" name="party_id" value="{{ b.selected.id }}">
             <span class="form-label">可落座方案</span>
             {% for option in b.options %}
@@ -132,7 +132,7 @@
 
       <section class="register-panel">
         <header class="panel-head compact"><div><span class="eyebrow">到店登记</span><h2>新客组进队</h2></div></header>
-        <form method="post" action="/app/parties" class="register-form">
+        <form method="post" action="/app/parties" class="register-form" data-slow-feedback>
           <label class="field"><span>客组名称</span><input name="name" maxlength="24" placeholder="如：两位女士" value="{{ values.get('name','') }}" required></label>
           <div class="row-fields">
             <label class="field"><span>人数</span><input name="size" type="number" min="1" max="12" value="{{ values.get('size','2') }}" required></label>

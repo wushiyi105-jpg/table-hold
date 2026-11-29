@@ -1,11 +1,11 @@
 [project]
 name = "table-hold"
-version = "0.1.2"
+version = "0.1.3"
 description = "候位桌图：桌位容量、儿童椅与合桌关系约束下的迎宾候位工作台。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "shiyi"}]
+authors = [{name = "大钊"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -15,12 +15,12 @@ dependencies = [
   "pydantic>=2.7,<3",
   "python-multipart>=0.0.9,<1",
   "typer>=0.12,<1",
-  "cryptography>=42,<47",
+  "cryptography>=50,<51",
   "httpx>=0.27,<1",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<9", "httpx>=0.27,<1", "ruff>=0.6,<1"]
+dev = ["pytest>=9.0.3,<10", "pytest-cov>=5,<8", "httpx>=0.27,<1", "ruff>=0.6,<1", "mypy>=1.10,<2", "pip-audit>=2.7,<3"]
 
 [build-system]
 requires = ["hatchling"]

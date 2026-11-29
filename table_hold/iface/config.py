@@ -1,8 +1,9 @@
 """产品配置：文案、字段、样例和主题只在这里改。"""
+from typing import Any
 
-PRODUCT = {
+PRODUCT: dict[str, Any] = {
   "name": "Table Hold",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "scope": "local",
   "slug": "table-hold",
   "pkg": "table_hold",

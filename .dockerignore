@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+__pycache__
+*.py[cod]
+data/*.db
+data/settings.json
+screenshots
+assets/shots
+tests/fixtures/*.db

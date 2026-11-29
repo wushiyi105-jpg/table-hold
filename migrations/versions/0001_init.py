@@ -14,6 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    if "records" in sa.inspect(bind).get_table_names():
+        return
     op.create_table(
         "records",
         sa.Column("id", sa.String(24), primary_key=True),

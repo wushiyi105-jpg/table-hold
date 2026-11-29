@@ -140,6 +140,51 @@ def reset_board():
     return RedirectResponse("/app", status_code=303)
 
 
+@app.get("/app/tables", response_class=HTMLResponse)
+def table_config(request: Request, saved: int = 0, error: str = ""):
+    board = service.view()
+    return _render_tables(request, board, saved=bool(saved), error=error)
+
+
+@app.post("/app/tables")
+async def save_table_config(request: Request):
+    form = await request.form()
+    board = service.view()
+    entries = []
+    groups = []
+    for table in board["state"]["tables"]:
+        table_id = table["id"]
+        entries.append({
+            "id": table_id,
+            "seats": str(form.get(f"seats_{table_id}", "")),
+            "zone": str(form.get(f"zone_{table_id}", "")),
+            "chair": str(form.get(f"chair_{table_id}", "")) in {"on", "1", "true", "yes"},
+        })
+        combo = str(form.get(f"combo_{table_id}", "")).strip()
+        if combo:
+            groups.append(combo)
+    try:
+        service.act("configure", tables=entries, groups=groups)
+    except BoardError as exc:
+        return _render_tables(request, board, error=str(exc), status_code=400)
+    return RedirectResponse("/app/tables?saved=1", status_code=303)
+
+
+def _render_tables(request: Request, board: dict[str, Any], *, saved: bool = False, error: str = "",
+                   status_code: int = 200):
+    rows = []
+    for table in board["tables"]:
+        combo = table["combos"][0] if table.get("combos") else []
+        rows.append({**table, "combo_value": "+".join(combo)})
+    return TEMPLATES.TemplateResponse(request, "tables.html", {
+        "p": PRODUCT,
+        "b": board,
+        "rows": rows,
+        "saved": saved,
+        "error": error,
+    }, status_code=status_code)
+
+
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
     return TEMPLATES.TemplateResponse(request, "list.html", {

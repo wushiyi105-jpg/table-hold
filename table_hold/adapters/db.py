@@ -1,10 +1,13 @@
 """SQLite 适配器。业务层不导入这里。"""
 from __future__ import annotations
 
+import json
 import os
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+from uuid import uuid4
 
 from sqlalchemy import JSON, DateTime, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -44,6 +47,63 @@ def _local_time(value: datetime) -> str:
 
 
 class SqlStore:
+    def atomic_update(
+        self,
+        kind: str,
+        initial_state: dict[str, Any],
+        fields: dict[str, Any],
+        apply: Callable[[dict[str, Any]], tuple[dict[str, Any], str, dict[str, Any]]],
+        build_result: Callable[[dict[str, Any], str], dict[str, Any]],
+        status_fn: Callable[[dict[str, Any]], str],
+    ) -> dict[str, Any]:
+        """在同一个 SQLite 写事务里完成读、校验、写。
+
+        `BEGIN IMMEDIATE` 先取得写锁，第二个并发请求会等第一个提交后再读到新状态；
+        因此两组同时抢同一张桌时，后到的一组会按新状态被业务规则拒绝。
+        """
+        conn = sqlite3.connect(str(DB_PATH), timeout=8, isolation_level=None)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT result FROM records WHERE kind = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (kind,),
+            ).fetchone()
+            state = json.loads(row[0]).get("state") if row else None
+            if not state:
+                state = initial_state
+            state, message, extra = apply(state)
+            state["version"] = int(state.get("version", 1)) + 1
+            result = build_result(state, message)
+            result.update(extra)
+            record_id = uuid4().hex[:12]
+            status = status_fn(state)
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+            record_fields = {**fields, "message": message, "state_version": state["version"]}
+            conn.execute(
+                "INSERT INTO records (id, kind, status, fields, result, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    record_id,
+                    kind,
+                    status,
+                    json.dumps(record_fields, ensure_ascii=False),
+                    json.dumps(result, ensure_ascii=False),
+                    now,
+                    now,
+                ),
+            )
+            conn.execute("COMMIT")
+            result["record_id"] = record_id
+            return result
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+        finally:
+            conn.close()
+
     def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any], record_id: str) -> str:
         with SessionLocal.begin() as db:
             db.add(Record(id=record_id, kind=kind, status=status, fields=fields, result=result))

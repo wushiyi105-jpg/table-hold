@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · 桌位配置{% endblock %}
+{% block body %}
+<main class="shell board-shell">
+  <section class="board-head">
+    <div>
+      <span class="rule">迎宾台 · 桌位规则</span>
+      <h1>桌位配置</h1>
+      <p class="deck">桌位容量、儿童椅、区域和合桌关系都在这里维护。保存后工作台立即按新配置给建议，当前占用不会被清空。</p>
+    </div>
+    <div class="head-meta">
+      <span class="live-dot"></span><b>{{ b.state.tables|length }} 张桌</b>
+      <small>保存后刷新可恢复</small>
+      <a href="/app">回工作台 →</a>
+    </div>
+  </section>
+
+  {% if error %}<div class="alert" role="alert"><b>未保存</b><span>{{ error }}</span></div>{% endif %}
+  {% if saved %}<div class="notice-line">桌位配置已保存，工作台方案已按新容量和合桌关系重算。</div>{% endif %}
+
+  <div class="config-grid">
+    <section class="config-panel">
+      <header class="panel-head">
+        <div><span class="eyebrow">桌位与合桌</span><h2>现场规则</h2></div>
+        <span class="config-note">同一条合桌组写成 <code>T1+T2</code>；留空表示不参与合桌。</span>
+      </header>
+      <form method="post" action="/app/tables" class="config-form">
+        <div class="config-table">
+          <div class="config-head" aria-hidden="true"><span>桌位</span><span>座位</span><span>区域</span><span>儿童椅</span><span>合桌组</span></div>
+          {% for t in rows %}
+          <div class="config-row">
+            <strong class="table-id">{{ t.id }}</strong>
+            <label class="field compact-field"><span class="sr-only">{{ t.id }} 座位</span><input name="seats_{{ t.id }}" type="number" min="1" max="12" value="{{ t.seats }}" required></label>
+            <label class="field compact-field"><span class="sr-only">{{ t.id }} 区域</span><input name="zone_{{ t.id }}" maxlength="24" value="{{ t.zone }}" required></label>
+            <label class="check compact-check"><input type="checkbox" name="chair_{{ t.id }}" value="on" {% if t.chair %}checked{% endif %}><span>有</span></label>
+            <label class="field compact-field"><span class="sr-only">{{ t.id }} 合桌组</span><input name="combo_{{ t.id }}" value="{{ t.combo_value }}" placeholder="如 T1+T2"></label>
+          </div>
+          {% endfor %}
+        </div>
+        <footer class="config-foot">
+          <p class="fine">保存只改规则，不清空当前桌位占用。已被 {{ b.occupied_count }} 组客人使用的桌位若缩小到容不下当前人数，会拒绝保存。</p>
+          <button class="btn" type="submit">保存桌位配置</button>
+        </footer>
+      </form>
+    </section>
+
+    <aside class="config-aside">
+      <section class="pad">
+        <span class="eyebrow">当前生效</span>
+        <h2 class="aside-title">{{ b.state.tables|length }} 张桌 · {{ b.free_count }} 空 / {{ b.occupied_count }} 占用</h2>
+        <p class="fine">工作台只把容量、儿童椅和已配置合桌关系同时满足的桌位标为「可落座」。合桌方案由程序枚举，最终仍由店员确认。</p>
+        <a class="side-link" href="/app">看候位与桌图 →</a>
+      </section>
+      <section class="pad config-help">
+        <span class="eyebrow">怎么填</span>
+        <ul class="bullet">
+          <li>每张桌必须有 1–12 个座位和一个区域名。</li>
+          <li>合桌组至少两张桌，不能重复，也不能让一张桌同时属于两条关系。</li>
+          <li>儿童椅是硬约束：需要儿童椅的客组只能落在有椅的桌或含椅的合桌组。</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}

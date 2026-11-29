@@ -141,30 +141,50 @@ def view(selected_id: str = "") -> dict[str, Any]:
     }
 
 
+def _status(state: dict[str, Any]) -> str:
+    return "partial" if rules.waiting(state) else "ok"
+
+
 def act(action: str, **payload: Any) -> dict[str, Any]:
-    state = _state()
-    message = ""
     party_id = ""
-    if action == "register":
-        state, party_id = rules.register(state, payload.get("name", ""), payload.get("size", ""),
-                                         payload.get("note", ""), payload.get("need_chair", False),
-                                         payload.get("arrival", ""))
-        message = f"已登记 {party_id}，可继续安排桌位"
-    elif action == "seat":
-        state, message = rules.seat(state, payload.get("party_id", ""), payload.get("table_ids", ""))
-    elif action == "skip":
-        state, message = rules.skip(state, payload.get("party_id", ""))
-    elif action == "clear":
-        state, message = rules.clear_table(state, payload.get("table_id", ""))
-    elif action == "reset":
-        state = rules.seed_state()
-        message = "已恢复种子桌位与候位"
-    else:
-        raise BoardError("未知操作")
-    _sync(state)
-    saved = _save(state, message, action)
-    if party_id:
-        saved["party_id"] = party_id
+
+    def apply(state: dict[str, Any]) -> tuple[dict[str, Any], str, dict[str, Any]]:
+        nonlocal party_id
+        message = ""
+        if action == "register":
+            state, party_id = rules.register(state, payload.get("name", ""), payload.get("size", ""),
+                                             payload.get("note", ""), payload.get("need_chair", False),
+                                             payload.get("arrival", ""))
+            message = f"已登记 {party_id}，可继续安排桌位"
+        elif action == "seat":
+            state, message = rules.seat(state, payload.get("party_id", ""), payload.get("table_ids", ""))
+        elif action == "skip":
+            state, message = rules.skip(state, payload.get("party_id", ""))
+        elif action == "clear":
+            state, message = rules.clear_table(state, payload.get("table_id", ""))
+        elif action == "reset":
+            state = rules.seed_state()
+            message = "已恢复种子桌位与候位"
+        elif action == "configure":
+            state, message = rules.configure_tables(
+                state,
+                payload.get("tables", []),
+                payload.get("groups", []),
+            )
+        else:
+            raise BoardError("未知操作")
+        _sync(state)
+        extra = {"party_id": party_id} if party_id else {}
+        return state, message, extra
+
+    saved = store.atomic_update(
+        KIND,
+        rules.seed_state(),
+        {"action": action},
+        apply,
+        build_result,
+        _status,
+    )
     return saved
 
 
