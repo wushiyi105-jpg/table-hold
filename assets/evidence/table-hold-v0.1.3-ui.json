@@ -1,0 +1,142 @@
+{
+  "version": "0.1.3",
+  "base": "http://127.0.0.1:8038",
+  "code_commit": "8d6e03b7ea9fc0e4bcb4936e4dbfbfd9bd7726e8",
+  "generated_at": "2026-11-29T14:23:49Z",
+  "shots": [
+    {
+      "name": "table-hold-v0.1.3-workbench-1280.png",
+      "bytes": 119112,
+      "sha256": "7276c8e16a43645afdb01a507109d081a81325accc12f1d583e9fc6d3d8c1704"
+    },
+    {
+      "name": "table-hold-v0.1.3-landing-1280.png",
+      "bytes": 77203,
+      "sha256": "d189ab2b8d2d0b282478356cb20d1ea8d8e3335b89ec1b25f3b79c2e18b1bbda"
+    },
+    {
+      "name": "table-hold-v0.1.3-selected-1280.png",
+      "bytes": 135095,
+      "sha256": "868f453feca95810d26b96789d7a6927cc0d4c4f5952b485d15fe557ae949ebf"
+    },
+    {
+      "name": "table-hold-v0.1.3-config-1280.png",
+      "bytes": 79535,
+      "sha256": "059489820cbbc066e982af5fa45f11158fbb76bcaee8d0dbf296291d7ee436fd"
+    },
+    {
+      "name": "table-hold-v0.1.3-config-saved-1280.png",
+      "bytes": 82831,
+      "sha256": "05c0dd8cba23369ed245986ab0db23c92f8ae0dd46e8d1ebbd626a17c8280f52"
+    },
+    {
+      "name": "table-hold-v0.1.3-seated-1280.png",
+      "bytes": 119186,
+      "sha256": "ffe2cb2f1e38c3c8bf2175e64d52fd2a23c6e508caea500692a1ca141865ab51"
+    },
+    {
+      "name": "table-hold-v0.1.3-child-fit-1280.png",
+      "bytes": 125776,
+      "sha256": "86e7b503d88e5e9371dc92ee2fa24f914033bed9838b55ba160c22f1ceaab2ee"
+    },
+    {
+      "name": "table-hold-v0.1.3-family-seated-1280.png",
+      "bytes": 114096,
+      "sha256": "4dccc6063cf2d67eb30cf00cbf57cf0d9021f5fff8a3b44013fbb13b4b67ecb8"
+    },
+    {
+      "name": "table-hold-v0.1.3-registered-1280.png",
+      "bytes": 128336,
+      "sha256": "395e194df291eae6c7db881b1de7890cf39cbe8d19862cf273956f6ea423117b"
+    },
+    {
+      "name": "table-hold-v0.1.3-result-1280.png",
+      "bytes": 62661,
+      "sha256": "603779f8b6cd35b5b745ede748f7d3286f13a175e4fe1bd86767822f714c2212"
+    },
+    {
+      "name": "table-hold-v0.1.3-settings-1280.png",
+      "bytes": 44054,
+      "sha256": "510899f30734438304963f7d7863c9ccb6abdb7388420702b90dd17cb685bb48"
+    },
+    {
+      "name": "table-hold-v0.1.3-measure-1280.png",
+      "bytes": 137584,
+      "sha256": "3e75f85ca301dfe91eef8086fdbe85e0dda470d007734ac690c4678bfb6dff24"
+    },
+    {
+      "name": "table-hold-v0.1.3-blocked-1280.png",
+      "bytes": 133204,
+      "sha256": "aa4c3bd9d36385dbf827598509e5969eae150f388debf2c6c51591ed53e77402"
+    },
+    {
+      "name": "table-hold-v0.1.3-workbench-390.png",
+      "bytes": 110045,
+      "sha256": "28ff170b916ebf3c599355cb3c1fdad499b3058122bc00cceda7029384632c2e"
+    },
+    {
+      "name": "table-hold-v0.1.3-config-390.png",
+      "bytes": 72993,
+      "sha256": "fc11915335f83bd98548697cf475cc0cac23b6a2b3c444fdc5e16709b99a9161"
+    },
+    {
+      "name": "table-hold-v0.1.3-focus-390.png",
+      "bytes": 27367,
+      "sha256": "346fb6515649e596d4133d8fb3591af5ae571234827eccd75b1a80df8a4f3090"
+    },
+    {
+      "name": "table-hold-v0.1.3-workbench-360.png",
+      "bytes": 111050,
+      "sha256": "5e799834d65ace43e13dbd218a36ec9be276e4a51a9b4254654c2da64f861676"
+    },
+    {
+      "name": "table-hold-v0.1.3-slow-390.png",
+      "bytes": 33307,
+      "sha256": "dd1bc6dcc0f9f527380e1d4a481aeba45ebab0604eae4658c5dcc11b8766f6f5"
+    },
+    {
+      "name": "table-hold-v0.1.3-result-390.png",
+      "bytes": 55530,
+      "sha256": "a56dde13f9d3084b49385ba2aeb69e009b3bc5346d6ccfe520b13ddcb9e0397b"
+    }
+  ],
+  "registered_party": "P7",
+  "record_url": "http://127.0.0.1:8038/app/records/2a9ebd43ac16",
+  "record_id": "2a9ebd43ac16",
+  "csv": {
+    "path": "D:\\agent-portfolio\\_new24\\table-hold\\assets\\table-hold-floor-v0.1.3.csv",
+    "bytes": 479,
+    "sha256": "2803f0914a88f6f073cbbc50eef444491027a43f896012993c1afdca4ecb8625"
+  },
+  "md": {
+    "path": "D:\\agent-portfolio\\_new24\\table-hold\\assets\\table-hold-floor-v0.1.3.md",
+    "bytes": 752,
+    "sha256": "85c8ac2b10d8e70a4d8cea09340aeb713d471947d0bc129bb73ebe4d7746d058"
+  },
+  "register_button": {
+    "w": 249.4,
+    "h": 44
+  },
+  "seat_option": {
+    "w": 251.4,
+    "h": 57.9
+  },
+  "nav_link": {
+    "w": 39,
+    "h": 44
+  },
+  "viewport": {
+    "w": 1280,
+    "h": 980,
+    "dpr": 1
+  },
+  "blocked_text": "操作未完成\nT1 已被占用（两位女士）",
+  "focus": {
+    "active": "name",
+    "vh": 520,
+    "scale": 1
+  },
+  "slow_text": "T1\n2 座 · 窗边\n提交中…",
+  "slow_mode": "synthetic submit event; no POST sent",
+  "shot_count": 19
+}

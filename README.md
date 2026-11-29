@@ -64,20 +64,22 @@ MIT。
 
 ## 界面证据
 
-以下为本机实跑、Playwright + Chrome 无头截图的真实页面，不是效果图：
+以下为本机实跑、Playwright + Chrome 无头截图的 v0.1.3 真实页面，不是效果图：
 
-![工作台 1280](assets/shots/table-hold-workbench-1280.png)
+![工作台 1280](assets/shots/table-hold-v0.1.3-workbench-1280.png)
 
-![选中客组与可落座桌 1280](assets/shots/table-hold-selected-1280.png)
+![桌位配置 1280](assets/shots/table-hold-v0.1.3-config-1280.png)
 
-![儿童椅客组唯一方案 1280](assets/shots/table-hold-child-fit-1280.png)
+![选中客组与可落座桌 1280](assets/shots/table-hold-v0.1.3-selected-1280.png)
 
-![重复占桌被拒绝 1280](assets/shots/table-hold-blocked-1280.png)
+![儿童椅客组唯一方案 1280](assets/shots/table-hold-v0.1.3-child-fit-1280.png)
 
-![手机工作台 390](assets/shots/table-hold-workbench-390.png)
+![重复占桌被拒绝 1280](assets/shots/table-hold-v0.1.3-blocked-1280.png)
 
-- 桌面 1280、平板 768、手机 390 / 360 均已跑主流程。
-- 结果页、设置页各有一张手机截图；正常和异常路径见 `assets/shots/`。
+![手机工作台 390](assets/shots/table-hold-v0.1.3-workbench-390.png)
+
+- 桌面 1280、手机 390 / 360 均已跑主流程；桌位配置页、详情页和提交中状态另有截图。
+- 19 张同提交截图与数值在 `assets/evidence/table-hold-v0.1.3-ui.json`，说明见 `docs/UI-EVIDENCE.md`。
 
 ## 作者
 
