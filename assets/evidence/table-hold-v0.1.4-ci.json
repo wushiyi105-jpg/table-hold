@@ -1,63 +1,69 @@
 {
   "version": "0.1.4",
-  "commit": "b75c3e1100e895890c65abcdbebd9c923a7d5217",
-  "commit_message": "docs: add mobile end-to-end evidence for v0.1.4",
-  "run_id": 46636744943,
-  "run_name": "test",
-  "run_url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46636744943",
-  "event": "push",
-  "branch": "master",
-  "status": "completed",
-  "conclusion": "success",
-  "created_at": "2026-12-01T11:28:22Z",
-  "updated_at": "2026-12-01T11:28:51Z",
-  "jobs": [
-    {
-      "id": 142605120621,
-      "name": "test",
-      "status": "completed",
+  "commit": "cd045cb6d8e3b502bb20ad7e4a739f8da3d881c4",
+  "commit_message": "docs: record v0.1.4 CI evidence",
+  "runs": {
+    "code": {
+      "run_id": 46636744943,
+      "head_sha": "b75c3e1100e895890c65abcdbebd9c923a7d5217",
+      "run_url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46636744943",
+      "event": "push",
+      "branch": "master",
       "conclusion": "success",
-      "url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46636744943/job/142605120621"
+      "created_at": "2026-12-01T11:28:22Z",
+      "updated_at": "2026-12-01T11:28:51Z",
+      "jobs": [
+        {"id": 142605120621, "name": "test", "conclusion": "success"},
+        {"id": 142605121401, "name": "docker", "conclusion": "success"}
+      ],
+      "tests": {"tests": 19, "passed": 19, "failures": 0, "errors": 0, "skipped": 0},
+      "coverage": {"line_rate": 0.7394, "lines_covered": 729, "lines_valid": 986},
+      "artifact": {
+        "id": 15480049858,
+        "name": "pytest-report",
+        "size_in_bytes": 4192,
+        "digest": "sha256:c5b2904bf2f167bbbc2eabbf44d2e9c7882b928914f65d8f212d2aef02355aac"
+      }
     },
-    {
-      "id": 142605121401,
-      "name": "docker",
-      "status": "completed",
+    "docs": {
+      "run_id": 46636999153,
+      "head_sha": "cd045cb6d8e3b502bb20ad7e4a739f8da3d881c4",
+      "run_url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46636999153",
+      "event": "push",
+      "branch": "master",
       "conclusion": "success",
-      "url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46636744943/job/142605121401"
-    }
-  ],
-  "tests": {
-    "tests": 19,
-    "passed": 19,
-    "failures": 0,
-    "errors": 0,
-    "skipped": 0,
-    "junit_time_seconds": 2.252
-  },
-  "coverage": {
-    "line_rate": 0.7394,
-    "lines_covered": 729,
-    "lines_valid": 986
-  },
-  "artifact": {
-    "id": 15480049858,
-    "name": "pytest-report",
-    "size_in_bytes": 4192,
-    "digest": "sha256:c5b2904bf2f167bbbc2eabbf44d2e9c7882b928914f65d8f212d2aef02355aac",
-    "local_zip_sha256": "c5b2904bf2f167bbbc2eabbf44d2e9c7882b928914f65d8f212d2aef02355aac",
-    "files": {
-      "pytest.xml": {
-        "bytes": 2230,
-        "sha256": "82b4d679227c5db85a1d4d0bf3b493bfb733d99b68e1750f051cd48a704545c7"
-      },
-      "pytest.log": {
-        "bytes": 782,
-        "sha256": "025bf386af0a352abb7beb1ed4989863b731fd543a4d1b66e7833659eaf9447e"
-      },
-      "coverage.xml": {
-        "bytes": 39276,
-        "sha256": "9e29beeb94ad1d6402697a1729e0a92596cf964eb4666ba9cdad8d8e0c14c5c7"
+      "created_at": "2026-12-01T11:29:59Z",
+      "updated_at": "2026-12-01T11:30:35Z",
+      "jobs": [
+        {"id": 142606037810, "name": "test", "conclusion": "success"},
+        {"id": 142606038065, "name": "docker", "conclusion": "success"}
+      ]
+    },
+    "tag": {
+      "run_id": 46637182912,
+      "head_sha": "cd045cb6d8e3b502bb20ad7e4a739f8da3d881c4",
+      "run_url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46637182912",
+      "event": "push",
+      "branch": "v0.1.4",
+      "conclusion": "success",
+      "created_at": "2026-12-01T11:31:02Z",
+      "updated_at": "2026-12-01T11:31:31Z",
+      "jobs": [
+        {"id": 142606649198, "name": "test", "conclusion": "success"},
+        {"id": 142606648945, "name": "docker", "conclusion": "success"}
+      ],
+      "tests": {"tests": 19, "passed": 19, "failures": 0, "errors": 0, "skipped": 0},
+      "coverage": {"line_rate": 0.7394, "lines_covered": 729, "lines_valid": 986},
+      "artifact": {
+        "id": 15483770656,
+        "name": "pytest-report",
+        "size_in_bytes": 4182,
+        "digest": "sha256:aa0bd7930baea8b66e674cfcdeadc36d880fafcdaeca9a764561b9e9d6b74196",
+        "files": {
+          "pytest.xml": {"bytes": 2229, "sha256": "36b11db93db6783b5c95a96493118262b8bd730414be6721852075cfc20eacaa"},
+          "pytest.log": {"bytes": 782, "sha256": "025bf386af0a352abb7beb1ed4989863b731fd543a4d1b66e7833659eaf9447e"},
+          "coverage.xml": {"bytes": 39276, "sha256": "1ba2181f15df185e70bd5dd7058014fd7d8cc4f6762f96981c82b3fea00734a1"}
+        }
       }
     }
   }
