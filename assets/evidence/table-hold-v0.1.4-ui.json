@@ -1,0 +1,114 @@
+{
+  "version": "0.1.4",
+  "base": "http://127.0.0.1:8045",
+  "generated_at": "2026-12-01T11:24:52Z",
+  "viewport": {
+    "width": 390,
+    "height": 844,
+    "dpr": 1,
+    "has_touch": true,
+    "is_mobile": true
+  },
+  "shots": [
+    {
+      "name": "table-hold-v0.1.4-mobile-workbench-390.png",
+      "bytes": 36576,
+      "sha256": "d2b6b9f4a65ce16474ee9ce457e99a91e9a26f11ef3d7a4ebd9b75077604a7a6"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-register-filled-390.png",
+      "bytes": 35524,
+      "sha256": "1cccf8740aafebe8f395777755ebec1f3422ee7460ec17d082901fbf517f8956"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-registered-390.png",
+      "bytes": 38212,
+      "sha256": "04c0dd140b134796ae2b408f304ed2b8c6263950e037e133849948d6bfc1c9ef"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-selected-390.png",
+      "bytes": 34807,
+      "sha256": "51c23cc5aedf1c2414a72d15e746dcb51a90d9fad14880352e74e22eb2e27c1c"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-seat-busy-390.png",
+      "bytes": 34751,
+      "sha256": "9abb078c7076bb4a76dbb58db6560cb68f06195417e44f39a350228b0f85c4d0"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-seated-390.png",
+      "bytes": 39131,
+      "sha256": "9e49fbf80044ea661238217b08cb36ac6f8ff1414a915f035f4eb938a9193cfc"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-cleared-390.png",
+      "bytes": 36249,
+      "sha256": "68c6d70ab5f6f037cfa3456608007e82c3e7fd93a3fb48a53e9ca1dbc5ba62e2"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-refreshed-390.png",
+      "bytes": 36820,
+      "sha256": "c4b02ad34dbea3113c1b2562c55cd49c9a672a8efab30b45d2ddbbeefc573ff1"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-record-390.png",
+      "bytes": 32661,
+      "sha256": "b09cd23f50ade0c5d3e5a43f9dc8209422fc06c923c5c03f7cbba12be95ad946"
+    },
+    {
+      "name": "table-hold-v0.1.4-mobile-conflict-390.png",
+      "bytes": 38591,
+      "sha256": "11b8f47cc633541afea9231182865f84f26121d2c96f30e86b67dc4c7b4ca036"
+    }
+  ],
+  "flow": {
+    "registered_party": "P7",
+    "registered_url": "http://127.0.0.1:8045/app?party=P7",
+    "options": [
+      "T1\n2 座 · 窗边\n确认入座 →",
+      "T2\n2 座 · 窗边\n确认入座 →",
+      "T4\n4 座 · 中区\n确认入座 →",
+      "T1 + T2\n4 座 · 窗边 · 合桌\n确认入座 →"
+    ],
+    "seated_notice": "手机新客 已入座 T1",
+    "seated_url": "http://127.0.0.1:8045/app",
+    "clear_notice": "T1 已清台，重新可安排",
+    "after_refresh_t1": "空桌",
+    "record_url": "http://127.0.0.1:8045/app/records/3b3a188490f2",
+    "record_id": "3b3a188490f2"
+  },
+  "delay_request": {
+    "route_delay_ms": 1800,
+    "busy_text": "T1\n2 座 · 窗边\n提交中…",
+    "busy_visible": true,
+    "page_url_while_pending": "http://127.0.0.1:8045/app?party=P7",
+    "request_method": "POST",
+    "request_url": "http://127.0.0.1:8045/app/seat",
+    "response_status": 303,
+    "elapsed_ms": 1841,
+    "response_count": 1
+  },
+  "conflict": {
+    "party_id": "P7",
+    "table_id": "T1",
+    "status_text": "操作未完成\nT1 已被占用（手机后到客）",
+    "http_status": 409,
+    "url": "http://127.0.0.1:8045/app/seat"
+  },
+  "exports": {
+    "csv": {
+      "path": "D:\\agent-portfolio\\_new24\\table-hold\\assets\\table-hold-mobile-v0.1.4.csv",
+      "bytes": 530,
+      "sha256": "56e279296b8a1e61d78dd0a9405b0303e780f194883abfc31e5abe44a8cc0e32",
+      "data_lines": 10
+    },
+    "md": {
+      "path": "D:\\agent-portfolio\\_new24\\table-hold\\assets\\table-hold-mobile-v0.1.4.md",
+      "bytes": 793,
+      "sha256": "c912d38a33b2c919ba9bebb887c7ef730734f0e9343c04f255ddea1676d640fa"
+    }
+  },
+  "app_version": "Table Hold · v0.1.4\n本地单机 · 数据留在本机\n作者 大钊",
+  "shot_count": 10,
+  "all_viewport_390": true
+}

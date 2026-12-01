@@ -64,22 +64,19 @@ MIT。
 
 ## 界面证据
 
-以下为本机实跑、Playwright + Chrome 无头截图的 v0.1.3 真实页面，不是效果图：
+以下为本机实跑、Playwright + Chrome 无头截图的 v0.1.4 手机完整流程，视口 390×844，不是效果图：
 
-![工作台 1280](assets/shots/table-hold-v0.1.3-workbench-1280.png)
+![手机工作台 390](assets/shots/table-hold-v0.1.4-mobile-workbench-390.png)
 
-![桌位配置 1280](assets/shots/table-hold-v0.1.3-config-1280.png)
+![选中 P7 与可落座方案 390](assets/shots/table-hold-v0.1.4-mobile-selected-390.png)
 
-![选中客组与可落座桌 1280](assets/shots/table-hold-v0.1.3-selected-1280.png)
+![真实延迟请求中的提交中状态 390](assets/shots/table-hold-v0.1.4-mobile-seat-busy-390.png)
 
-![儿童椅客组唯一方案 1280](assets/shots/table-hold-v0.1.3-child-fit-1280.png)
+![旧页面抢同一张桌的 409 冲突 390](assets/shots/table-hold-v0.1.4-mobile-conflict-390.png)
 
-![重复占桌被拒绝 1280](assets/shots/table-hold-v0.1.3-blocked-1280.png)
-
-![手机工作台 390](assets/shots/table-hold-v0.1.3-workbench-390.png)
-
-- 桌面 1280、手机 390 / 360 均已跑主流程；桌位配置页、详情页和提交中状态另有截图。
-- 19 张同提交截图与数值在 `assets/evidence/table-hold-v0.1.3-ui.json`，说明见 `docs/UI-EVIDENCE.md`。
+- 手机 390 走完登记、入座、清台、刷新、详情导出和占桌冲突；真实 `POST /app/seat` 被延迟 1800ms，飞行中显示「提交中…」，响应 1841ms。
+- 10 张同提交截图与逐张 SHA-256 在 `assets/evidence/table-hold-v0.1.4-ui.json`，说明见 `docs/UI-EVIDENCE.md`。
+- v0.1.3 的 19 张桌面/手机证据仍保留在 `assets/shots/table-hold-v0.1.3-*.png`，用于桌面与桌位配置复核。
 
 ## 作者
 

@@ -1,6 +1,38 @@
 # UI 证据
 
-## v0.1.3（当前）
+## v0.1.4（当前）
+
+10 张真实浏览器截图，Playwright 驱动 Chrome，视口 390×844（`is_mobile=true`、`has_touch=true`），服务 `127.0.0.1:8045`，代码为本版工作树，库为隔离临时库 `D:\agent-portfolio\_new24\_tmp\table-hold-v014\table-hold-v014.db`。逐张字节数和 SHA-256 在 `assets/evidence/table-hold-v0.1.4-ui.json`。
+
+| 文件 | 视口 | 页面 / 状态 |
+| --- | --- | --- |
+| `table-hold-v0.1.4-mobile-workbench-390.png` | 390 | 重置后的手机工作台，4 空 / 2 占用 / 4 候位 |
+| `table-hold-v0.1.4-mobile-register-filled-390.png` | 390 | 登记表单填入「手机新客」、2 人、手机完整流程 |
+| `table-hold-v0.1.4-mobile-registered-390.png` | 390 | 登记成功提示「已登记 P7，可继续安排桌位」 |
+| `table-hold-v0.1.4-mobile-selected-390.png` | 390 | 选中 P7，T1/T2/T4/T1+T2 四个可落座方案 |
+| `table-hold-v0.1.4-mobile-seat-busy-390.png` | 390 | 真实延迟 POST 飞行中的 T1「提交中…」 |
+| `table-hold-v0.1.4-mobile-seated-390.png` | 390 | 入座成功提示「手机新客 已入座 T1」 |
+| `table-hold-v0.1.4-mobile-cleared-390.png` | 390 | 清台提示「T1 已清台，重新可安排」 |
+| `table-hold-v0.1.4-mobile-refreshed-390.png` | 390 | 刷新后 T1 仍为空桌，候位队列无 P7 |
+| `table-hold-v0.1.4-mobile-record-390.png` | 390 | 清台记录详情，T1 空桌与 T1+T2 合桌列可见 |
+| `table-hold-v0.1.4-mobile-conflict-390.png` | 390 | 旧页面提交 T1 返回 409「T1 已被占用（手机后到客）」 |
+
+## 已核对（v0.1.4）
+
+- 真实延迟请求：Playwright 路由把实际 `POST /app/seat` 延迟 1800ms；请求从 `http://127.0.0.1:8045/app?party=P7` 发出，服务端返回 303，响应耗时 1841ms；飞行中按钮文本为 `T1 / 2 座 · 窗边 / 提交中…`，不是合成 submit。
+- 登记 → 入座 → 清台 → 刷新：P7 登记后入座 T1，清台后刷新，T1 状态为「空桌」，P7 不再出现在候位队列。
+- 导出：记录 `3b3a188490f2`，CSV 530 bytes / 10 行，Markdown 793 bytes；CSV 和 Markdown 都来自同一服务端记录，T1 为「空桌」，T1+T2 合桌列保留。
+- 冲突：旧页面仍保留 P7 前选中的 P1 与 T1 按钮；P7 先坐 T1 后，旧页面提交 P1 得到 409，页面显示「T1 已被占用（手机后到客）」。
+- 所有 10 张均为 390×844 视口截图；没有使用整页长截图。
+
+## 未覆盖 / 限定（v0.1.4）
+
+- 手机为 Playwright + Chrome 模拟，不是真实手机或系统软键盘；真实用户 0。
+- 延迟由浏览器侧路由拦截制造，不是运营商弱网；但请求是实际 POST，服务端实际处理并返回 303。
+- 真实模型 Key 0；本版不重跑 AI 草稿页。
+- 本版业务规则与 v0.1.3 相同，仅补证据、版本文档。
+
+## v0.1.3（历史）
 
 19 张真实浏览器截图，Playwright 驱动 Chrome，来自代码提交 `8d6e03b` 的本机服务 `127.0.0.1:8038`。逐张字节数和 SHA-256 在 `assets/evidence/table-hold-v0.1.3-ui.json`。
 
