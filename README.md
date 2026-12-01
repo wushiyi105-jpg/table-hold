@@ -83,4 +83,4 @@ MIT。
 
 ## 作者
 
-大钊 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17382987315
+Candice Urbanova · 邮箱 CandiceUrbanova@outlook.com
