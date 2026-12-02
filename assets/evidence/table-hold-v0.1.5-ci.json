@@ -1,0 +1,65 @@
+{
+  "version": "0.1.5",
+  "commit": "e7e9a4fdae659f86cc942faecf88e3e59324b883",
+  "run": {
+    "id": 46809640473,
+    "name": "test",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "head_sha": "e7e9a4fdae659f86cc942faecf88e3e59324b883",
+    "url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46809640473"
+  },
+  "jobs": [
+    {
+      "name": "test",
+      "id": 143216312644,
+      "conclusion": "success",
+      "url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46809640473/job/143216312644"
+    },
+    {
+      "name": "docker",
+      "id": 143216313013,
+      "conclusion": "success",
+      "url": "https://github.com/wushiyi105-jpg/table-hold/actions/runs/46809640473/job/143216313013"
+    }
+  ],
+  "artifact": {
+    "id": 15570032110,
+    "name": "pytest-report",
+    "size_in_bytes": 5938,
+    "expired": false,
+    "downloaded_zip_bytes": 5938,
+    "downloaded_zip_sha256": "2f923d2887674f3b38ee4c6a210989b227a9de545de5fb61582d8ea4d83690c3",
+    "files": [
+      {
+        "name": "table-hold-v0.1.5-ci-pytest.xml",
+        "bytes": 2920,
+        "sha256": "ef19e75dba9b74b00db7d1d3aaf6fdb636bf9147229440f9e285885ad7872d7e"
+      },
+      {
+        "name": "table-hold-v0.1.5-ci-pytest.log",
+        "bytes": 782,
+        "sha256": "97ca0ece4363cf04804c6db2455fbbba024eaad672d474c171f6b1d89827bedd"
+      },
+      {
+        "name": "table-hold-v0.1.5-ci-coverage.xml",
+        "bytes": 59950,
+        "sha256": "0f64597f98984643575ae8ec4a1aebab9edb5f6d4cadb45423eecca4bb931009"
+      }
+    ]
+  },
+  "tests": {
+    "collected": 25,
+    "passed": 25,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 3.086
+  },
+  "coverage": {
+    "lines_valid": 1558,
+    "lines_covered": 1153,
+    "line_rate": 0.7401
+  }
+}
