@@ -1,0 +1,39 @@
+{
+  "version": "0.1.5",
+  "branches": {
+    "blocked-party": {
+      "severity": "high",
+      "steps": [
+        "board_context",
+        "waiting_parties",
+        "party_context",
+        "seat_basis",
+        "finish"
+      ],
+      "stop_reason": "finished",
+      "memo_sections": {
+        "## 当前桌图": true,
+        "## 需要先处理": true,
+        "## 交接给下一班": true,
+        "## 边界": true
+      },
+      "memo_has_pending": true,
+      "memo_has_unsafe": false
+    },
+    "clean-queue": {
+      "severity": "none",
+      "steps": [
+        "board_context",
+        "finish"
+      ],
+      "stop_reason": "finished",
+      "memo_sections": {
+        "## 当前桌图": true,
+        "## 需要先处理": true,
+        "## 交接给下一班": true,
+        "## 边界": true
+      },
+      "memo_has_pending": false
+    }
+  }
+}

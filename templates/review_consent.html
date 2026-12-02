@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}AI 候位复核确认 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell review-shell">
+  <section class="review-head">
+    <div>
+      <a class="backlink" href="/app">← 回到候位工作台</a>
+      <span class="rule">AI 复核 · 发送前确认</span>
+      <h1>先确认，再把这张桌图交给模型。</h1>
+      <p class="deck">模型只做接班前复核：判断有没有客组无法安排、谁等得太久，解释桌位卡点，生成可编辑的候位交接单。桌位、可选方案和计数由本机规则重算，模型不能自动入座或清台。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app">不改，返回</a>
+    </div>
+  </section>
+
+  <div class="metrics review-metrics">
+    {% for m in board.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}
+  </div>
+
+  {% if error %}<div class="alert" role="alert"><b>{{ error.code }}</b><span>{{ error.message }}</span><a href="/app/settings/ai">模型设置</a></div>{% endif %}
+  {% if not ai.configured %}<div class="alert quiet" role="status"><b>模型还没接通</b><span>这里不会用本地关键词假装复核。先在模型设置填 API 地址、模型名和 Key，或返回工作台。</span><a href="/app/settings/ai">去配置</a></div>{% endif %}
+
+  <div class="consent-grid">
+    <section class="pad consent-card">
+      <span class="eyebrow">这张桌图</span>
+      <h2>{{ rec.result.title }}</h2>
+      <p class="deck">{{ board.summary }}</p>
+      <dl class="consent-facts">
+        <div><dt>源快照</dt><dd>{{ rec.id }}</dd></div>
+        <div><dt>空桌 / 占用</dt><dd>{{ board.counts.free }} / {{ board.counts.occupied }}</dd></div>
+        <div><dt>候位</dt><dd>{{ board.counts.waiting }} 组</dd></div>
+        <div><dt>无法安排</dt><dd>{{ board.counts.blocked }} 组</dd></div>
+      </dl>
+    </section>
+
+    <section class="pad consent-card">
+      <span class="eyebrow">会发送 / 不会发送</span>
+      <div class="scope-pair">
+        <div class="scope-yes">
+          <h3>会发送</h3>
+          <ul class="bullet">
+            <li>桌位号、座位数、儿童椅、区域和占用状态</li>
+            <li>候位号、人数、等待分钟和儿童椅需求</li>
+            <li>本机算出的可选桌位、无法安排原因</li>
+            <li>只读工具返回和领域层规则</li>
+          </ul>
+        </div>
+        <div class="scope-no">
+          <h3>不会发送</h3>
+          <ul class="bullet">
+            <li>客组姓名和迎宾备注</li>
+            <li>联系方式、模型 Base URL、模型名、Key</li>
+            <li>设置文件、服务器路径和原始表单对象</li>
+            <li>数据库里的其他现场记录</li>
+          </ul>
+        </div>
+      </div>
+      <form method="post" action="/app/review" class="consent-form">
+        <input type="hidden" name="record_id" value="{{ rec.id }}">
+        <label class="checkline">
+          <input type="checkbox" name="confirm_send" value="yes" required>
+          <span>我确认把上面列出的桌图信息发送给我配置的模型。</span>
+        </label>
+        <div class="actionline">
+          <button class="btn" type="submit" {{ 'disabled' if not ai.configured else '' }}>开始复核</button>
+          <a class="btn ghost" href="/app">取消</a>
+        </div>
+        <p class="fine">复核只读，不会自动入座、清台或改桌位配置。费用结算在你的模型账号。</p>
+      </form>
+    </section>
+  </div>
+</main>
+{% endblock %}

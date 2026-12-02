@@ -11,6 +11,7 @@
     <div class="head-meta">
       <span class="live-dot"></span><b>本机现场</b>
       <small>刷新不丢桌位 · 快照留档</small>
+      {% if b.latest %}<a class="btn ghost review-start" href="/app/review?record={{ b.latest.id }}">AI 复核这张桌图</a>{% endif %}
       <a href="/app/records">现场记录 →</a>
     </div>
   </section>

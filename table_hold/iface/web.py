@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -16,6 +17,7 @@ from table_hold.adapters.db import init_db, store
 from table_hold.adapters.model_api import OpenAICompatibleClient
 from table_hold.app import service
 from table_hold.app.assistant import generate_draft
+from table_hold.app.review import ReviewError, build_context, review_markdown, run_review
 from table_hold.app.service import BoardError
 from table_hold.iface.config import PRODUCT
 from table_hold.iface.settings_store import SettingsError, SettingsStore
@@ -74,6 +76,166 @@ def _render(request: Request, selected: str = "", error: str = "", status_code: 
         "records": store.list(KIND, 8),
         "notice": (board.get("latest") or {}).get("result", {}).get("summary", ""),
     }, status_code=status_code)
+
+
+REVIEW_KIND = "table-hold-review"
+
+
+def _review_error(code: str, message: str) -> dict[str, str]:
+    return {"code": code, "message": message}
+
+
+def _board_record(record_id: str) -> dict[str, Any] | None:
+    rec = store.get(record_id)
+    if rec is None or rec["kind"] != KIND or not isinstance(rec["result"].get("state"), dict):
+        return None
+    return rec
+
+
+def _latest_board_record() -> dict[str, Any] | None:
+    rec = store.latest(KIND)
+    if rec is None:
+        service.view()
+        rec = store.latest(KIND)
+    return rec
+
+
+def _review_page(
+    rec: dict[str, Any], *, memo_title: str | None = None, memo_body: str | None = None,
+    conflict: bool = False, error: dict[str, str] | None = None,
+    notice: str = "", revision: int | None = None,
+) -> dict[str, Any]:
+    review = rec["result"]
+    memo = dict(review.get("memo") or {})
+    if memo_title is not None:
+        memo["title"] = memo_title
+    if memo_body is not None:
+        memo["body"] = memo_body
+    return {
+        "rec": rec,
+        "review": review,
+        "memo": memo,
+        "revision": revision if revision is not None else int(review.get("revision", 1) or 1),
+        "conflict": conflict,
+        "error": error,
+        "notice": notice,
+    }
+
+
+@app.get("/app/review", response_class=HTMLResponse)
+def review_consent(request: Request, record: str = ""):
+    rec = _board_record(record) if record else _latest_board_record()
+    if rec is None:
+        return PlainTextResponse("还没有可复核的桌图；先刷新工作台", status_code=404)
+    try:
+        board = build_context(rec)
+    except ReviewError as exc:
+        return PlainTextResponse(str(exc), status_code=422)
+    return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+        "rec": rec, "board": board, "ai": settings_store.ai_view(), "error": None,
+    })
+
+
+@app.post("/app/review")
+async def review_run(request: Request):
+    form = await request.form()
+    rec = _board_record(str(form.get("record_id") or ""))
+    if rec is None:
+        return PlainTextResponse("这张桌图不能做 AI 复核；先刷新工作台", status_code=404)
+    try:
+        board = build_context(rec)
+    except ReviewError as exc:
+        return PlainTextResponse(str(exc), status_code=422)
+    if str(form.get("confirm_send") or "") != "yes":
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "board": board, "ai": settings_store.ai_view(),
+            "error": _review_error("not_confirmed", "没有确认发送范围；没有向模型发请求。"),
+        }, status_code=400)
+    view = settings_store.ai_view()
+    if not view["configured"]:
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "board": board, "ai": view,
+            "error": _review_error("not_configured", "尚未保存完整的模型地址、模型名和 Key；桌图没有变化。"),
+        }, status_code=422)
+    try:
+        config = settings_store.ai_config()
+        if config is None:
+            raise ReviewError("模型 Key 无法读取；请重新录入。")
+        review = run_review(rec, build_model_client(config), model_label=config["model"])
+    except ModelError as exc:
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "board": board, "ai": view, "error": _review_error(exc.code, exc.message),
+        }, status_code=422)
+    except (ReviewError, SettingsError) as exc:
+        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
+            "rec": rec, "board": board, "ai": view, "error": _review_error("review_error", str(exc)),
+        }, status_code=422)
+    review_id = "review-" + uuid4().hex[:10]
+    store.save(REVIEW_KIND, "ok", {"table_board_id": rec["id"], "consent": "yes"}, review, review_id)
+    return RedirectResponse(f"/app/reviews/{review_id}?created=1", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_detail(request: Request, review_id: str):
+    rec = store.get(review_id)
+    if rec is None or rec["kind"] != REVIEW_KIND:
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+        rec, notice=(
+            "模型已完成复核。" if request.query_params.get("created") == "1"
+            else "复核单已保存。" if request.query_params.get("saved") == "1" else ""
+        ),
+    ))
+
+
+@app.post("/app/reviews/{review_id}/memo")
+async def review_memo_save(request: Request, review_id: str):
+    rec = store.get(review_id)
+    if rec is None or rec["kind"] != REVIEW_KIND:
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    form = await request.form()
+    title = str(form.get("memo_title") or "").strip()
+    body = str(form.get("memo_body") or "").strip()
+    try:
+        expected = int(str(form.get("expected_revision") or "0"))
+    except ValueError:
+        expected = 0
+    review = rec["result"]
+    current = int(review.get("revision", 1) or 1)
+    if expected != current:
+        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+            rec, memo_title=title, memo_body=body, conflict=True, revision=current,
+            error=_review_error("revision_conflict", "这个页面已过期；已保留你这次输入，并回填当前版本号。"),
+        ), status_code=409)
+    if not title or not body:
+        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+            rec, memo_title=title, memo_body=body,
+            error=_review_error("empty_memo", "复核单标题和正文都不能为空。"),
+        ), status_code=400)
+    missing = [heading for heading in ("当前桌图", "需要先处理", "交接给下一班", "边界")
+               if f"## {heading}" not in body]
+    if missing:
+        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
+            rec, memo_title=title, memo_body=body,
+            error=_review_error("missing_sections", "复核单缺少段落：" + "、".join(missing)),
+        ), status_code=400)
+    memo = dict(review.get("memo") or {})
+    memo["title"] = title
+    memo["body"] = body
+    memo["edited_at"] = datetime.now(timezone.utc).isoformat()
+    review["memo"] = memo
+    review["revision"] = current + 1
+    store.update_result(review_id, review, status="ok")
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}/export.md", response_class=PlainTextResponse)
+def review_export(review_id: str):
+    rec = store.get(review_id)
+    if rec is None or rec["kind"] != REVIEW_KIND:
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    return PlainTextResponse(review_markdown(rec["result"]), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'})
 
 
 @app.get("/", response_class=HTMLResponse)

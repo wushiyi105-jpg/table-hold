@@ -17,6 +17,23 @@ class ModelClient(Protocol):
     def propose_fields(self, text: str) -> dict[str, Any]:
         """从自由文本提取字段，返回 {"fields": {...}, "missing": [...], "notes": [...]}。"""
 
+    def plan_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+        """决定下一步只读工具；返回 {"action": ..., "args": {...}, "reason": ...}。"""
+
+    def judge_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
+        """根据桌图与工具轨迹判断风险。"""
+
+    def explain_trace(
+        self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any],
+    ) -> dict[str, Any]:
+        """解释判断与现场影响。"""
+
+    def generate_memo(
+        self, context: dict[str, Any], history: list[dict[str, Any]],
+        judgment: dict[str, Any], explanation: dict[str, Any],
+    ) -> dict[str, Any]:
+        """生成候位交接单。"""
+
     def test_connection(self) -> None:
         """发一次最小请求；失败抛 ModelError。"""
 

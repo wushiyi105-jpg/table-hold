@@ -109,6 +109,20 @@ class SqlStore:
             db.add(Record(id=record_id, kind=kind, status=status, fields=fields, result=result))
         return record_id
 
+    def update_result(
+        self, record_id: str, result: dict[str, Any], status: str | None = None,
+    ) -> bool:
+        """只更新复核记录的结果与状态，不碰源桌图记录。"""
+        with SessionLocal.begin() as db:
+            row = db.get(Record, record_id)
+            if row is None:
+                return False
+            row.result = result
+            if status is not None:
+                row.status = status
+            row.updated_at = datetime.now(timezone.utc)
+            return True
+
     def get(self, record_id: str) -> dict[str, Any] | None:
         with SessionLocal() as db:
             row = db.get(Record, record_id)

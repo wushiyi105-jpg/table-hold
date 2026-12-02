@@ -11,6 +11,9 @@
 | 快照详情 | `/app/records/{id}` | 本机用户 | 指标、桌位表、候位表、原始操作 | 导出 | 正常 / 部分 | 表格横滑，按钮全宽 | 列表 |
 | 记录列表 | `/app/records` | 本机用户 | 每次动作的摘要与时间 | 打开一条 | 空 | 单列 | 详情 |
 | AI 助手 | `/app/assistant` | 本机用户 | 原始说明、字段草稿 | 带去工作台 | 未配置 / 待确认 | 单列 | 工作台 |
+| AI 复核确认 | `/app/review?record={id}` | 本机用户 | 领域层重算、会发送/不会发送 | 开始复核 | 正常 / 快照不存在 | 单列 | 工作台 / 复核结果 |
+| AI 复核结果 | `/app/reviews/{id}` | 本机用户 | 判断、解释、工具轨迹、可编辑交接单 | 保存交接单 / 导出 | 已生成 / 已保存 / 409 冲突 | 单列，轨迹表隐藏参数列 | 确认页 |
+| 复核单导出 | `/app/reviews/{id}/export.md` | 本机用户 | 四段复核单与工具轨迹 | 下载 Markdown | 正常 | 纯文本 | 复核结果 |
 | 设置 | `/app/settings`、`/app/settings/ai` | 本机用户 | 显示名、模型 Key | 保存 / 测试连接 | 已保存 / 已掩码 | 单列 | 工作台 |
 | 帮助 | `/help` | 访客 | 数据位置、失败恢复 | 返回工作台 | 正常 | 单列 | 工作台 |
 
@@ -32,7 +35,7 @@
 - 标题衬线、正文无衬线；桌位卡片像桌面而不是通用表格；遮住 Logo 后主区域仍是「候位与桌图」。
 - 桌面 1280 为三列（桌图 / 队列 / 操作），1080 以下桌图占整行，820 以下全部单列。
 
-## 路由（v0.1.4 未改）
+## 路由（v0.1.5）
 
 - `GET /app`：读取最新 `table-board` 快照；`?party=P1` 选中候位客组。
 - `GET /app/tables`：桌位配置页，读取当前六张桌。
@@ -41,3 +44,8 @@
 - `POST /app/seat`：按 `party_id` + `table_ids` 确认入座；冲突返回 409。写操作走 SQLite `BEGIN IMMEDIATE` 原子事务。
 - `POST /app/skip`、`POST /app/clear`、`POST /app/reset`：过号、清台、恢复种子桌位。
 - `GET /app/records/{id}`、`.csv`、`.md`：快照回查与导出。
+- `GET /app/review?record={id}`：复核前确认页，服务端重算并展示发送/不发送范围。
+- `POST /app/review`：确认后启动只读复核，返回 303 到结果页。
+- `GET /app/reviews/{id}`：判断、解释、工具轨迹和可编辑交接单。
+- `POST /app/reviews/{id}/memo`：按 `expected_revision` 保存；旧 revision 先返回 409，四段缺失返回 400。
+- `GET /app/reviews/{id}/export.md`：导出 Markdown 复核单。

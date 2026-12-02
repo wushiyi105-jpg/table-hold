@@ -1,6 +1,33 @@
 # UI 证据
 
-## v0.1.4（当前）
+## v0.1.5（当前）
+
+7 张真实浏览器整页截图，Playwright 驱动 Edge 无头，桌面 1280×900、手机 390×844；服务 `127.0.0.1:8000`，截图库 `dist\table-hold-v015-ui.db`，模型为本地 OpenAI 兼容桩 `scripts/local_openai_stub.py`。逐张字节数、尺寸和 SHA-256 在 `assets/evidence/table-hold-v0.1.5-shots.json`，38 项 DOM/交互检查在 `assets/evidence/table-hold-v0.1.5-review-ui.json`，全部 `true`。
+
+| 文件 | 视口 | 页面 / 状态 |
+| --- | --- | --- |
+| `table-hold-v0.1.5-board-1280.png` | 1280 | 工作台，右上「AI 复核这张桌图」入口，源快照 499650128638 |
+| `table-hold-v0.1.5-consent-1280.png` | 1280 | 复核前确认页，「会发送 / 不会发送」两栏，不含客组姓名 |
+| `table-hold-v0.1.5-review-1280.png` | 1280 | 高风险判断、解释、5 步工具轨迹、四段可编辑交接单 |
+| `table-hold-v0.1.5-review-saved-1280.png` | 1280 | 首次保存后 revision 2，标题保留 |
+| `table-hold-v0.1.5-review-conflict-409-1280.png` | 1280 | 后台先更新到 revision 3，旧页面保存返回 409，保留输入并回填 revision 3 |
+| `table-hold-v0.1.5-review-recovered-1280.png` | 1280 | 冲突后再次保存成功，revision 4 |
+| `table-hold-v0.1.5-review-390.png` | 390 | 手机整页，单列；轨迹表隐藏参数/错误列，页面无横向溢出 |
+
+## 已核对（v0.1.5）
+
+- 复核链路：工作台入口带源快照 → 确认页显示发送/不发送范围 → `POST /app/review` 生成新记录 → 结果页 5 步轨迹、`HIGH` 判断、P2 可见 → 首次保存 303 → 后台更新 303 → 旧页面 409 → 恢复后 303。
+- 38 项检查全部 true：工作台、确认页、结果页、保存后、409、恢复后、手机 390 的横向溢出检查均通过；7 张截图均生成且大于 1,000 bytes。
+- Markdown 导出含「当前桌图 / 需要先处理 / 交接给下一班 / 边界」和「工具轨迹」，不含客组姓名「两位女士」；导出 1,940 bytes，SHA-256 `7b21b11049edd80082216e72d4c99f6cc04e58911d6c4648c4d4426461f4971a`。
+- 工具轨迹为 `board_context → waiting_parties → party_context(P2) → seat_basis → finish`，5 步 `finished`；分支脚本另跑出全部排下 2 步 `board_context → finish`，见 `assets/evidence/table-hold-v0.1.5-review-branches.json`。
+
+## 未覆盖 / 限定（v0.1.5）
+
+- 桌面和手机均为 Playwright + Edge 模拟，不是真机；手机截图是整页长图，不是单屏截图。
+- 模型是本地桩，不是真实模型；真实 Key、弱网、并发、真实门店、到店人数、儿童椅数量、后厨速度和客人离店时间均未验证。
+- 截图数据库是 `dist\table-hold-v015-ui.db`，不是生产库；截图后已恢复原设置。
+
+## v0.1.4（历史）
 
 10 张真实浏览器截图，Playwright 驱动 Chrome，视口 390×844（`is_mobile=true`、`has_touch=true`），服务 `127.0.0.1:8045`，代码为本版工作树，库为隔离临时库 `D:\agent-portfolio\_new24\_tmp\table-hold-v014\table-hold-v014.db`。逐张字节数和 SHA-256 在 `assets/evidence/table-hold-v0.1.4-ui.json`。
 

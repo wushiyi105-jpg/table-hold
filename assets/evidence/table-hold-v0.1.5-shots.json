@@ -1,0 +1,55 @@
+{
+  "version": "0.1.5",
+  "count": 7,
+  "files": [
+    {
+      "file": "table-hold-v0.1.5-board-1280.png",
+      "bytes": 117121,
+      "width": 1280,
+      "height": 1185,
+      "sha256": "a7316161b31cc31471139ba8b6c9370a8f30a69ef7e29bc0dc1ff24a09649ba7"
+    },
+    {
+      "file": "table-hold-v0.1.5-consent-1280.png",
+      "bytes": 88856,
+      "width": 1280,
+      "height": 932,
+      "sha256": "20350ee05fcd01c8e6c1c5791f32b980678ea728ff5413fcef7001ccae4ea41e"
+    },
+    {
+      "file": "table-hold-v0.1.5-review-1280.png",
+      "bytes": 209534,
+      "width": 1280,
+      "height": 2423,
+      "sha256": "80007fc1cb5a10a66592da2a1e71f7649585b661b495823fed2b011bbcc4646e"
+    },
+    {
+      "file": "table-hold-v0.1.5-review-390.png",
+      "bytes": 169906,
+      "width": 390,
+      "height": 3586,
+      "sha256": "edc53f21f1cebfae4b7370374c70f8a45da06cc3767d880e8173216acb0f30a9"
+    },
+    {
+      "file": "table-hold-v0.1.5-review-conflict-409-1280.png",
+      "bytes": 213967,
+      "width": 1280,
+      "height": 2429,
+      "sha256": "98915e8aa9d6795d49ea4b7257193ed90a57f7da923ae9ffa0a2d924e4a4db83"
+    },
+    {
+      "file": "table-hold-v0.1.5-review-recovered-1280.png",
+      "bytes": 195602,
+      "width": 1280,
+      "height": 2423,
+      "sha256": "be9891cb5268a3d1850c740f8aff3b5c6fb84fb4db78d191a7da6c7fa1c8fb98"
+    },
+    {
+      "file": "table-hold-v0.1.5-review-saved-1280.png",
+      "bytes": 211230,
+      "width": 1280,
+      "height": 2423,
+      "sha256": "b3e0f8983ab4375f63655aea4270f9fcc64f4e63f3d4cd6c61a7022f193b5b5a"
+    }
+  ]
+}
