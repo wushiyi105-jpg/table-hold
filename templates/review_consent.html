@@ -60,6 +60,7 @@
       <form method="post" action="/app/review" class="consent-form">
         <input type="hidden" name="record_id" value="{{ rec.id }}">
         <label class="checkline">
+          <input type="hidden" name="config_fingerprint" value="{{ config_fingerprint() }}">
           <input type="checkbox" name="confirm_send" value="yes" required>
           <span>我确认把上面列出的桌图信息发送给我配置的模型。</span>
         </label>

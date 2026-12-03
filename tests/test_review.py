@@ -6,6 +6,11 @@ from table_hold.iface import web
 from table_hold.iface.settings_store import SettingsStore
 
 
+def _fp() -> str:
+    from table_hold.iface import web
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
+
 class ReviewModel:
     def __init__(self, plans, judgment=None, explanation=None, memo=None):
         self.plans = list(plans)
@@ -203,7 +208,7 @@ def test_review_web_confirm_save_conflict_and_export(tmp_path, monkeypatch):
     assert "没有确认发送范围" in not_confirmed.text
 
     started = client.post(
-        "/app/review", data={"record_id": record["id"], "confirm_send": "yes"}, follow_redirects=False
+        "/app/review", data={"record_id": record["id"], "confirm_send": "yes", "config_fingerprint": _fp()}, follow_redirects=False
     )
     assert started.status_code == 303
     assert started.headers["location"].startswith("/app/reviews/review-")
@@ -269,7 +274,7 @@ def test_review_model_failure_keeps_consent_page(tmp_path, monkeypatch):
     web.store.save("table-board", "partial", {}, record["result"], record["id"])
     monkeypatch.setattr(web, "build_model_client", lambda config: FailingReviewModel([]))
     client = TestClient(web.app)
-    response = client.post("/app/review", data={"record_id": record["id"], "confirm_send": "yes"})
+    response = client.post("/app/review", data={"record_id": record["id"], "confirm_send": "yes", "config_fingerprint": _fp()})
     assert response.status_code == 200
     assert "模型请求超过 20 秒" in response.text
     assert "复核已暂停" in response.text

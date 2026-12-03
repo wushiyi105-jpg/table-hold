@@ -3,12 +3,13 @@
 模型只读取本机从现场快照重算出的桌位、候位和可选桌位；不自动入座、不清台、
 不改桌位配置。客组姓名、迎宾备注、Key 和设置文件不发送给模型。
 """
+
 from __future__ import annotations
 
 import copy
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -18,8 +19,7 @@ from table_hold.ports.model_client import ModelClient, ModelError
 MAX_STEPS = 5
 MAX_TEXT = 6000
 LIMITS = (
-    "只依据本机现场快照和桌位规则；不验证真实到店人数、儿童椅数量、后厨出菜速度、"
-    "客人实际离店时间、员工排班或现场沟通。"
+    "只依据本机现场快照和桌位规则；不验证真实到店人数、儿童椅数量、后厨出菜速度、客人实际离店时间、员工排班或现场沟通。"
 )
 ALLOWED_TOOLS = {
     "board_context": "读取当前桌图摘要、空桌/占用/候位计数和无法安排数量；无参数。",
@@ -29,9 +29,7 @@ ALLOWED_TOOLS = {
     "seat_basis": "读取安排规则、阻塞客组和下一步人工动作；无参数。",
     "finish": "资料足够时结束规划；无参数。",
 }
-PARTY_FIELDS = {
-    "size", "wait_minutes", "need_chair", "status", "option_count", "option_labels", "blocked_reason"
-}
+PARTY_FIELDS = {"size", "wait_minutes", "need_chair", "status", "option_count", "option_labels", "blocked_reason"}
 TABLE_FIELDS = {"seats", "chair", "zone", "status", "party_id", "combo"}
 
 
@@ -170,15 +168,17 @@ def _table_rows(state: dict[str, Any]) -> list[dict[str, Any]]:
         groups = table.get("combos") or []
         if groups:
             combo = [str(item) for item in groups[0]]
-        rows.append({
-            "id": _text(table.get("id"), 40),
-            "seats": int(_num(table.get("seats"))),
-            "chair": _bool(table.get("chair")),
-            "zone": _text(table.get("zone"), 60),
-            "status": "occupied" if table.get("party_id") else "free",
-            "party_id": _text(table.get("party_id"), 40),
-            "combo": combo,
-        })
+        rows.append(
+            {
+                "id": _text(table.get("id"), 40),
+                "seats": int(_num(table.get("seats"))),
+                "chair": _bool(table.get("chair")),
+                "zone": _text(table.get("zone"), 60),
+                "status": "occupied" if table.get("party_id") else "free",
+                "party_id": _text(table.get("party_id"), 40),
+                "combo": combo,
+            }
+        )
     return rows
 
 
@@ -186,7 +186,11 @@ def build_context(record: dict[str, Any]) -> dict[str, Any]:
     """以现场快照重建桌图；计数和可选桌位由领域层重新计算。"""
     result = record.get("result") or {}
     state = result.get("state")
-    if not isinstance(state, dict) or not isinstance(state.get("tables"), list) or not isinstance(state.get("parties"), list):
+    if (
+        not isinstance(state, dict)
+        or not isinstance(state.get("tables"), list)
+        or not isinstance(state.get("parties"), list)
+    ):
         raise ReviewError("这张现场快照缺少桌位或候位数据，先刷新工作台再复核。")
     state = copy.deepcopy(state)
     try:
@@ -205,9 +209,8 @@ def build_context(record: dict[str, Any]) -> dict[str, Any]:
         "longest_wait": max((party["wait_minutes"] for party in parties), default=0),
         "next_party_id": _text(waiting[0]["id"]) if waiting else "",
     }
-    summary = (
-        f"{counts['free']} 张空桌 · {counts['occupied']} 张占用 · {counts['waiting']} 组候位"
-        + (f"；{counts['blocked']} 组暂无合规桌位" if counts["blocked"] else "")
+    summary = f"{counts['free']} 张空桌 · {counts['occupied']} 张占用 · {counts['waiting']} 组候位" + (
+        f"；{counts['blocked']} 组暂无合规桌位" if counts["blocked"] else ""
     )
     metrics = [
         {"label": "空桌", "value": str(counts["free"]), "tone": "good" if counts["free"] else "bad"},
@@ -288,7 +291,11 @@ def _tool_party_context(context: dict[str, Any], args: dict[str, Any]) -> dict[s
         "summary": (
             f"{party_id}：{row['size']} 人，已等 {row['wait_minutes']} 分钟"
             + ("，需要儿童椅" if row["need_chair"] else "")
-            + ("；" + row["blocked_reason"] if row["status"] == "blocked" else "；可选 " + "、".join(row["option_labels"]))
+            + (
+                "；" + row["blocked_reason"]
+                if row["status"] == "blocked"
+                else "；可选 " + "、".join(row["option_labels"])
+            )
         ),
         "meaning": "人数、等待时间和可选桌位来自本机现场快照与桌位规则，不是模型安排。",
     }
@@ -321,9 +328,7 @@ def _tool_seat_basis(context: dict[str, Any]) -> dict[str, Any]:
     actions: list[str] = []
     if blocked:
         first = blocked[0]
-        actions.append(
-            f"先处理 {first['id']}：{first['blocked_reason']}；核对清台、儿童椅桌或合桌关系后再人工确认。"
-        )
+        actions.append(f"先处理 {first['id']}：{first['blocked_reason']}；核对清台、儿童椅桌或合桌关系后再人工确认。")
     if counts["long_wait"]:
         actions.append(f"有 {counts['long_wait']} 组等待超过 30 分钟，先安抚并说明预计安排。")
     if counts["waiting"]:
@@ -344,7 +349,8 @@ def _tool_seat_basis(context: dict[str, Any]) -> dict[str, Any]:
         "limits": LIMITS,
         "summary": (
             f"{counts['blocked']} 组暂无合规桌位，不能直接安排。"
-            if blocked else "当前候位都有可选桌位，仍需店员确认后入座。"
+            if blocked
+            else "当前候位都有可选桌位，仍需店员确认后入座。"
         ),
     }
 
@@ -380,7 +386,9 @@ def _as_text(value: Any) -> str:
 
 
 def _resolve_source(
-    context: dict[str, Any], history: list[dict[str, Any]], source: str,
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    source: str,
 ) -> tuple[str, str] | None:
     source = source.strip()
     if source == "summary":
@@ -426,7 +434,9 @@ def _resolve_source(
 
 
 def _normalize_citations(
-    context: dict[str, Any], history: list[dict[str, Any]], raw: list[Citation],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    raw: list[Citation],
 ) -> tuple[list[dict[str, str]], list[str]]:
     citations: list[dict[str, str]] = []
     dropped: list[str] = []
@@ -462,7 +472,9 @@ def _floor(context: dict[str, Any]) -> str:
 
 
 def _parse_judgment(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         judgment = Judgment.model_validate(payload)
@@ -474,9 +486,7 @@ def _parse_judgment(
     if SEVERITY_RANK[severity] < SEVERITY_RANK[floor]:
         severity = floor
     counts = context["counts"]
-    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [
-        f"来源未定位：{item}" for item in dropped
-    ]
+    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [f"来源未定位：{item}" for item in dropped]
     if counts["blocked"]:
         note = f"当前有 {counts['blocked']} 组候位没有合规桌位，不能写成可直接入座。"
         if not any("无法安排" in item or "没有合规" in item or "不能直接" in item for item in uncertainties):
@@ -493,7 +503,9 @@ def _parse_judgment(
 
 
 def _parse_explanation(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         explanation = Explanation.model_validate(payload)
@@ -581,7 +593,9 @@ def _ensure_sections(body: str, context: dict[str, Any]) -> str:
 
 
 def _parse_memo(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         memo = Memo.model_validate(payload)
@@ -602,15 +616,22 @@ def _parse_memo(
 
 
 def run_review(
-    record: dict[str, Any], client: ModelClient, model_label: str = "",
+    record: dict[str, Any], client: ModelClient, model_label: str = "", tool_executor: Callable[..., Any] | None = None
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(record)
     public = _public_context(context)
-    first = execute_tool("board_context", {}, context)
-    history: list[dict[str, Any]] = [{
-        "step": 1, "tool": "board_context", "args": {},
-        "summary": first["quick_summary"], "result": first,
-    }]
+    first = tool_call("board_context", {}, context)
+    history: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "tool": "board_context",
+            "args": {},
+            "summary": first["quick_summary"],
+            "result": first,
+        }
+    ]
     stop_reason = "max_steps"
     for step_no in range(2, MAX_STEPS + 1):
         try:
@@ -623,10 +644,15 @@ def run_review(
             break
         if decision.action == "finish":
             stop_reason = "finished"
-            history.append({
-                "step": step_no, "tool": "finish", "args": {},
-                "summary": decision.reason or "模型判断资料已足够，结束规划", "result": {},
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": "finish",
+                    "args": {},
+                    "summary": decision.reason or "模型判断资料已足够，结束规划",
+                    "result": {},
+                }
+            )
             break
         key_args = json.dumps(decision.args, ensure_ascii=False, sort_keys=True)
         if any(
@@ -635,30 +661,47 @@ def run_review(
             for item in history
         ):
             stop_reason = "duplicate_action"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": "重复调用同一工具和参数，已停止", "summary": "重复动作，已停止",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": "重复调用同一工具和参数，已停止",
+                    "summary": "重复动作，已停止",
+                }
+            )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": str(exc), "summary": f"工具失败：{exc}",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": str(exc),
+                    "summary": f"工具失败：{exc}",
+                }
+            )
             continue
-        history.append({
-            "step": step_no, "tool": decision.action, "args": decision.args,
-            "summary": str(tool_result.get("summary") or "工具返回结果"),
-            "result": tool_result,
-        })
+        history.append(
+            {
+                "step": step_no,
+                "tool": decision.action,
+                "args": decision.args,
+                "summary": str(tool_result.get("summary") or "工具返回结果"),
+                "result": tool_result,
+            }
+        )
     judgment = _parse_judgment(client.judge_trace(public, history), context, history)
     explanation = _parse_explanation(client.explain_trace(public, history, judgment), context, history)
     memo = _parse_memo(client.generate_memo(public, history, judgment, explanation), context, history)
     severity_label = {
-        "none": "队列正常", "low": "可安排", "medium": "先核对", "high": "不可直接安排",
+        "none": "队列正常",
+        "low": "可安排",
+        "medium": "先核对",
+        "high": "不可直接安排",
     }.get(judgment["severity"], judgment["severity"])
     return {
         "mode": "table-hold-review",
@@ -725,6 +768,15 @@ def review_markdown(review: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "ALLOWED_TOOLS", "Citation", "Explanation", "Judgment", "Memo", "PlanDecision",
-    "ReviewError", "build_context", "execute_tool", "review_markdown", "run_review",
+    "ALLOWED_TOOLS",
+    "Citation",
+    "Explanation",
+    "Judgment",
+    "Memo",
+    "PlanDecision",
+    "ReviewError",
+    "build_context",
+    "execute_tool",
+    "review_markdown",
+    "run_review",
 ]

@@ -1,4 +1,5 @@
 """FastAPI + Jinja 页面装配。"""
+
 from __future__ import annotations
 
 import csv
@@ -30,6 +31,9 @@ SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "table-hold"
 KIND = "table-board"
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
+TEMPLATES.env.globals["config_fingerprint"] = (
+    lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
+)
 TEMPLATES.env.globals["p"] = PRODUCT
 
 app = FastAPI(title=PRODUCT["name"])
@@ -65,18 +69,25 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def _render(request: Request, selected: str = "", error: str = "", status_code: int = 200, draft: dict[str, Any] | None = None):
+def _render(
+    request: Request, selected: str = "", error: str = "", status_code: int = 200, draft: dict[str, Any] | None = None
+):
     board = service.view(selected)
     values = (draft or {}).get("fields", {})
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "b": board,
-        "selected": selected,
-        "error": error,
-        "draft": draft,
-        "values": values,
-        "records": store.list(KIND, 8),
-        "notice": (board.get("latest") or {}).get("result", {}).get("summary", ""),
-    }, status_code=status_code)
+    return TEMPLATES.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "b": board,
+            "selected": selected,
+            "error": error,
+            "draft": draft,
+            "values": values,
+            "records": store.list(KIND, 8),
+            "notice": (board.get("latest") or {}).get("result", {}).get("summary", ""),
+        },
+        status_code=status_code,
+    )
 
 
 REVIEW_KIND = "table-hold-review"
@@ -102,9 +113,14 @@ def _latest_board_record() -> dict[str, Any] | None:
 
 
 def _review_page(
-    rec: dict[str, Any], *, memo_title: str | None = None, memo_body: str | None = None,
-    conflict: bool = False, error: dict[str, str] | None = None,
-    notice: str = "", revision: int | None = None,
+    rec: dict[str, Any],
+    *,
+    memo_title: str | None = None,
+    memo_body: str | None = None,
+    conflict: bool = False,
+    error: dict[str, str] | None = None,
+    notice: str = "",
+    revision: int | None = None,
 ) -> dict[str, Any]:
     review = rec["result"]
     memo = dict(review.get("memo") or {})
@@ -128,6 +144,9 @@ def _drive_task(state: dict[str, Any], rec: dict[str, Any], config: dict[str, st
         review_task.save_task(st, expected)
 
     state = review_task.drive(state, rec, build_model_client(config), config, save)
+    if state["status"] == "done" and not state.get("review_id"):
+        _save_completed_review(state)
+        return state
     expected = int(state["version"])
     state["version"] = expected + 1
     review_task.save_task(state, expected)
@@ -157,9 +176,16 @@ def review_consent(request: Request, record: str = ""):
         board = build_context(rec)
     except ReviewError as exc:
         return PlainTextResponse(str(exc), status_code=422)
-    return TEMPLATES.TemplateResponse(request, "review_consent.html", {
-        "rec": rec, "board": board, "ai": settings_store.ai_view(), "error": None,
-    })
+    return TEMPLATES.TemplateResponse(
+        request,
+        "review_consent.html",
+        {
+            "rec": rec,
+            "board": board,
+            "ai": settings_store.ai_view(),
+            "error": None,
+        },
+    )
 
 
 @app.post("/app/review")
@@ -173,18 +199,34 @@ async def review_run(request: Request):
     except ReviewError as exc:
         return PlainTextResponse(str(exc), status_code=422)
     if str(form.get("confirm_send") or "") != "yes":
-        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
-            "rec": rec, "board": board, "ai": settings_store.ai_view(),
-            "error": _review_error("not_confirmed", "没有确认发送范围；没有向模型发请求。"),
-        }, status_code=400)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review_consent.html",
+            {
+                "rec": rec,
+                "board": board,
+                "ai": settings_store.ai_view(),
+                "error": _review_error("not_confirmed", "没有确认发送范围；没有向模型发请求。"),
+            },
+            status_code=400,
+        )
     view = settings_store.ai_view()
     if not view["configured"]:
-        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
-            "rec": rec, "board": board, "ai": view,
-            "error": _review_error("not_configured", "尚未保存完整的模型地址、模型名和 Key；桌图没有变化。"),
-        }, status_code=422)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review_consent.html",
+            {
+                "rec": rec,
+                "board": board,
+                "ai": view,
+                "error": _review_error("not_configured", "尚未保存完整的模型地址、模型名和 Key；桌图没有变化。"),
+            },
+            status_code=422,
+        )
     try:
         config = settings_store.ai_config()
+        if config is None or str(form.get("config_fingerprint") or "") != review_task.config_fingerprint(config):
+            return PlainTextResponse("确认页已过期；请重新打开确认页后再发送。", status_code=409)
         if config is None:
             raise ReviewError("模型 Key 无法读取；请重新录入。")
         record_id = str(rec["id"])
@@ -197,13 +239,29 @@ async def review_run(request: Request):
             return RedirectResponse(f"/app/review-tasks/{state['task_id']}", status_code=303)
         return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}?created=1", status_code=303)
     except ModelError as exc:
-        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
-            "rec": rec, "board": board, "ai": view, "error": _review_error(exc.code, exc.message),
-        }, status_code=422)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review_consent.html",
+            {
+                "rec": rec,
+                "board": board,
+                "ai": view,
+                "error": _review_error(exc.code, exc.message),
+            },
+            status_code=422,
+        )
     except (ReviewError, SettingsError) as exc:
-        return TEMPLATES.TemplateResponse(request, "review_consent.html", {
-            "rec": rec, "board": board, "ai": view, "error": _review_error("review_error", str(exc)),
-        }, status_code=422)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review_consent.html",
+            {
+                "rec": rec,
+                "board": board,
+                "ai": view,
+                "error": _review_error("review_error", str(exc)),
+            },
+            status_code=422,
+        )
 
 
 @app.get("/app/review-tasks/{task_id}", response_class=HTMLResponse)
@@ -265,6 +323,12 @@ def review_task_reconfirm(task_id: str):
 
 @app.post("/app/review-tasks/{task_id}/resume")
 def review_task_resume(task_id: str):
+    state = review_task.get_task(task_id)
+    if state is not None:
+        try:
+            review_task.resume_task(state)
+        except review_task.TaskConflict:
+            pass
     return review_task_advance(task_id)
 
 
@@ -273,12 +337,20 @@ def review_detail(request: Request, review_id: str):
     rec = store.get(review_id)
     if rec is None or rec["kind"] != REVIEW_KIND:
         return PlainTextResponse("复核记录不存在", status_code=404)
-    return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
-        rec, notice=(
-            "模型已完成复核。" if request.query_params.get("created") == "1"
-            else "复核单已保存。" if request.query_params.get("saved") == "1" else ""
+    return TEMPLATES.TemplateResponse(
+        request,
+        "review.html",
+        _review_page(
+            rec,
+            notice=(
+                "模型已完成复核。"
+                if request.query_params.get("created") == "1"
+                else "复核单已保存。"
+                if request.query_params.get("saved") == "1"
+                else ""
+            ),
         ),
-    ))
+    )
 
 
 @app.post("/app/reviews/{review_id}/memo")
@@ -296,29 +368,66 @@ async def review_memo_save(request: Request, review_id: str):
     review = rec["result"]
     current = int(review.get("revision", 1) or 1)
     if expected != current:
-        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
-            rec, memo_title=title, memo_body=body, conflict=True, revision=current,
-            error=_review_error("revision_conflict", "这个页面已过期；已保留你这次输入，并回填当前版本号。"),
-        ), status_code=409)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review.html",
+            _review_page(
+                rec,
+                memo_title=title,
+                memo_body=body,
+                conflict=True,
+                revision=current,
+                error=_review_error("revision_conflict", "这个页面已过期；已保留你这次输入，并回填当前版本号。"),
+            ),
+            status_code=409,
+        )
     if not title or not body:
-        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
-            rec, memo_title=title, memo_body=body,
-            error=_review_error("empty_memo", "复核单标题和正文都不能为空。"),
-        ), status_code=400)
-    missing = [heading for heading in ("当前桌图", "需要先处理", "交接给下一班", "边界")
-               if f"## {heading}" not in body]
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review.html",
+            _review_page(
+                rec,
+                memo_title=title,
+                memo_body=body,
+                error=_review_error("empty_memo", "复核单标题和正文都不能为空。"),
+            ),
+            status_code=400,
+        )
+    missing = [heading for heading in ("当前桌图", "需要先处理", "交接给下一班", "边界") if f"## {heading}" not in body]
     if missing:
-        return TEMPLATES.TemplateResponse(request, "review.html", _review_page(
-            rec, memo_title=title, memo_body=body,
-            error=_review_error("missing_sections", "复核单缺少段落：" + "、".join(missing)),
-        ), status_code=400)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review.html",
+            _review_page(
+                rec,
+                memo_title=title,
+                memo_body=body,
+                error=_review_error("missing_sections", "复核单缺少段落：" + "、".join(missing)),
+            ),
+            status_code=400,
+        )
     memo = dict(review.get("memo") or {})
     memo["title"] = title
     memo["body"] = body
     memo["edited_at"] = datetime.now(timezone.utc).isoformat()
     review["memo"] = memo
     review["revision"] = current + 1
-    store.update_result(review_id, review, status="ok")
+    if not store.update_result(review_id, review, status="ok", expected_revision=current):
+        latest = store.get(review_id) or rec
+        current_latest = int((latest.get("result") or {}).get("revision", 1) or 1)
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review.html",
+            _review_page(
+                latest,
+                memo_title=title,
+                memo_body=body,
+                conflict=True,
+                revision=current_latest,
+                error=_review_error("revision_conflict", "这个页面已过期；已保留你这次输入，并回填当前版本号。"),
+            ),
+            status_code=409,
+        )
     return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
 
 
@@ -327,8 +436,11 @@ def review_export(review_id: str):
     rec = store.get(review_id)
     if rec is None or rec["kind"] != REVIEW_KIND:
         return PlainTextResponse("复核记录不存在", status_code=404)
-    return PlainTextResponse(review_markdown(rec["result"]), media_type="text/markdown; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'})
+    return PlainTextResponse(
+        review_markdown(rec["result"]),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'},
+    )
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -409,12 +521,14 @@ async def save_table_config(request: Request):
     groups = []
     for table in board["state"]["tables"]:
         table_id = table["id"]
-        entries.append({
-            "id": table_id,
-            "seats": str(form.get(f"seats_{table_id}", "")),
-            "zone": str(form.get(f"zone_{table_id}", "")),
-            "chair": str(form.get(f"chair_{table_id}", "")) in {"on", "1", "true", "yes"},
-        })
+        entries.append(
+            {
+                "id": table_id,
+                "seats": str(form.get(f"seats_{table_id}", "")),
+                "zone": str(form.get(f"zone_{table_id}", "")),
+                "chair": str(form.get(f"chair_{table_id}", "")) in {"on", "1", "true", "yes"},
+            }
+        )
         combo = str(form.get(f"combo_{table_id}", "")).strip()
         if combo:
             groups.append(combo)
@@ -425,26 +539,37 @@ async def save_table_config(request: Request):
     return RedirectResponse("/app/tables?saved=1", status_code=303)
 
 
-def _render_tables(request: Request, board: dict[str, Any], *, saved: bool = False, error: str = "",
-                   status_code: int = 200):
+def _render_tables(
+    request: Request, board: dict[str, Any], *, saved: bool = False, error: str = "", status_code: int = 200
+):
     rows = []
     for table in board["tables"]:
         combo = table["combos"][0] if table.get("combos") else []
         rows.append({**table, "combo_value": "+".join(combo)})
-    return TEMPLATES.TemplateResponse(request, "tables.html", {
-        "p": PRODUCT,
-        "b": board,
-        "rows": rows,
-        "saved": saved,
-        "error": error,
-    }, status_code=status_code)
+    return TEMPLATES.TemplateResponse(
+        request,
+        "tables.html",
+        {
+            "p": PRODUCT,
+            "b": board,
+            "rows": rows,
+            "saved": saved,
+            "error": error,
+        },
+        status_code=status_code,
+    )
 
 
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {
-        "records": store.list(KIND, 40), "records_kind": "现场快照",
-    })
+    return TEMPLATES.TemplateResponse(
+        request,
+        "list.html",
+        {
+            "records": store.list(KIND, 40),
+            "records_kind": "现场快照",
+        },
+    )
 
 
 @app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
@@ -452,8 +577,11 @@ def export_md(record_id: str):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
-    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
+    return PlainTextResponse(
+        _markdown(rec),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'},
+    )
 
 
 @app.get("/app/records/{record_id}.csv", response_class=PlainTextResponse)
@@ -470,8 +598,11 @@ def export_csv(record_id: str):
         writer.writerows(rows)
         content = out.getvalue()
     filename = f"table-board-{record_id}.csv"
-    return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    return PlainTextResponse(
+        content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)
@@ -503,7 +634,11 @@ def _markdown(rec: dict[str, Any]) -> str:
 
 @app.get("/app/assistant")
 def assistant_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""})
+    return TEMPLATES.TemplateResponse(
+        request,
+        "assistant.html",
+        {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""},
+    )
 
 
 @app.post("/app/assistant")
@@ -512,10 +647,22 @@ def assistant_run(request: Request, text: str = Form("")):
     try:
         draft = _save_draft(text)
     except SettingsError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)})
+        return TEMPLATES.TemplateResponse(
+            request,
+            "assistant.html",
+            {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)},
+        )
     except ModelError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message})
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""})
+        return TEMPLATES.TemplateResponse(
+            request,
+            "assistant.html",
+            {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message},
+        )
+    return TEMPLATES.TemplateResponse(
+        request,
+        "assistant.html",
+        {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""},
+    )
 
 
 @app.get("/app/me", response_class=HTMLResponse)
@@ -525,7 +672,9 @@ def me(request: Request):
 
 @app.get("/app/settings")
 def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
+    return TEMPLATES.TemplateResponse(
+        request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()}
+    )
 
 
 @app.post("/app/settings")
@@ -536,7 +685,9 @@ def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件
 
 @app.get("/app/settings/ai")
 def ai_settings_page(request: Request, saved: int = 0):
-    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
+    return TEMPLATES.TemplateResponse(
+        request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)}
+    )
 
 
 @app.post("/app/settings/ai")
@@ -549,13 +700,26 @@ def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form
 def test_ai(request: Request):
     config = settings_store.ai_config()
     if config is None:
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
+        return TEMPLATES.TemplateResponse(
+            request,
+            "settings_ai.html",
+            {
+                "p": PRODUCT,
+                "ai": settings_store.ai_view(),
+                "error": "先保存 Base URL、模型名和 Key，再测试",
+                "saved": False,
+            },
+        )
     try:
         build_model_client(config).test_connection()
     except (ModelError, SettingsError) as exc:
         message = exc.message if isinstance(exc, ModelError) else str(exc)
         settings_store.mark_test(False, message)
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
+        return TEMPLATES.TemplateResponse(
+            request,
+            "settings_ai.html",
+            {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False},
+        )
     settings_store.mark_test(True)
     return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
@@ -569,4 +733,3 @@ def delete_ai_key():
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
     return TEMPLATES.TemplateResponse(request, "help.html", {})
-
