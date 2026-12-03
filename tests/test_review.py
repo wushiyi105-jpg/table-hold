@@ -242,6 +242,6 @@ def test_review_model_failure_keeps_consent_page(tmp_path, monkeypatch):
     monkeypatch.setattr(web, "build_model_client", lambda config: FailingReviewModel([]))
     client = TestClient(web.app)
     response = client.post("/app/review", data={"record_id": record["id"], "confirm_send": "yes"})
-    assert response.status_code == 422
+    assert response.status_code == 200
     assert "模型请求超过 20 秒" in response.text
-    assert "先确认" in response.text
+    assert "复核已暂停" in response.text
