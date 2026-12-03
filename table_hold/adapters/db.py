@@ -7,10 +7,11 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, cast
 from uuid import uuid4
 
 from sqlalchemy import JSON, DateTime, String, create_engine, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -130,7 +131,7 @@ class SqlStore:
                     row.status = status
                 row.updated_at = datetime.now(timezone.utc)
                 return True
-            changed = db.execute(
+            changed = cast(CursorResult[Any], db.execute(
                 update(Record)
                 .where(
                     Record.id == record_id,
@@ -138,7 +139,7 @@ class SqlStore:
                     Record.result["revision"].as_integer() == expected_revision,
                 )
                 .values(result=result, status=status or "ok", updated_at=datetime.now(timezone.utc))
-            )
+            ))
             return changed.rowcount == 1
 
     def get(self, record_id: str) -> dict[str, Any] | None:

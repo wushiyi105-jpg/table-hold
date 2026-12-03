@@ -1,6 +1,6 @@
 [project]
 name = "table-hold"
-version = "0.1.7"
+version = "0.1.8"
 description = "候位桌图：桌位容量、儿童椅与合桌关系约束下的迎宾候位工作台。"
 readme = "README.md"
 requires-python = ">=3.10"
