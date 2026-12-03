@@ -3,7 +3,7 @@ from typing import Any
 
 PRODUCT: dict[str, Any] = {
   "name": "Table Hold",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "scope": "local",
   "slug": "table-hold",
   "pkg": "table_hold",
