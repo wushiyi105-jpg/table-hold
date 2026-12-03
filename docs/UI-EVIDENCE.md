@@ -103,3 +103,8 @@
 ## v0.1.2（历史）
 
 旧证据 16 张，对应代码 `5bd4752`，保留在 `assets/shots/table-hold-*.png` 与旧 Release `461887883`。旧版只配置 T1+T2，且占桌存在并发覆盖风险，不应作为 v0.1.3 的验收证据。
+
+## 真实路由截图（D5）
+
+- 截图不是离线模板渲染：同提交启动 uvicorn，SQLite 中创建真实暂停任务，Playwright 访问 `/app/review-tasks/{task_id}`。
+- 宽度：1280 / 768 / 390 / 360；证据 JSON 同时记录取消 POST、恢复 POST 与完成态页面检查。
